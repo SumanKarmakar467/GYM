@@ -7,8 +7,8 @@ const Reveal = ({ children, delay = 0, direction = "up" }) => {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y, x }}
-      whileInView={{ opacity: 1, y: 0, x: 0 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, y, x }}
+      whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0, x: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{
         duration: prefersReducedMotion ? 0 : 0.7,

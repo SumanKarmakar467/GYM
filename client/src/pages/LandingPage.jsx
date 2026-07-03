@@ -3,8 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import DownloadAppButton from "../components/DownloadAppButton";
 import Reveal from "../components/Reveal";
+import useIsMobile from "../hooks/useIsMobile";
 
-const ParticleMesh = () => {
+const ParticleMesh = ({ lightweight = false }) => {
   const canvasRef = useRef(null);
   const mouse = useRef({ x: -9999, y: -9999 });
   const prefersReduced = useReducedMotion();
@@ -16,12 +17,14 @@ const ParticleMesh = () => {
     const ctx = canvas.getContext("2d");
     let raf;
     let pts = [];
-    const LINK = 160;
+    const LINK = lightweight ? 90 : 160;
+    const maxParticles = lightweight ? 22 : 72;
+    const divisor = lightweight ? 26000 : 14000;
 
     const populate = () => {
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
-      const n = Math.min(72, Math.floor((canvas.width * canvas.height) / 14000));
+      const n = Math.min(maxParticles, Math.floor((canvas.width * canvas.height) / divisor));
       pts = Array.from({ length: n }, () => ({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
@@ -44,18 +47,20 @@ const ParticleMesh = () => {
       }
 
       for (let i = 0; i < pts.length; i++) {
-        for (let j = i + 1; j < pts.length; j++) {
-          const dx = pts[i].x - pts[j].x;
-          const dy = pts[i].y - pts[j].y;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < LINK * LINK) {
-            const d = Math.sqrt(d2);
-            ctx.beginPath();
-            ctx.strokeStyle = `rgba(249,115,22,${(1 - d / LINK) * 0.13})`;
-            ctx.lineWidth = 0.6;
-            ctx.moveTo(pts[i].x, pts[i].y);
-            ctx.lineTo(pts[j].x, pts[j].y);
-            ctx.stroke();
+        if (!lightweight) {
+          for (let j = i + 1; j < pts.length; j++) {
+            const dx = pts[i].x - pts[j].x;
+            const dy = pts[i].y - pts[j].y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < LINK * LINK) {
+              const d = Math.sqrt(d2);
+              ctx.beginPath();
+              ctx.strokeStyle = `rgba(249,115,22,${(1 - d / LINK) * 0.13})`;
+              ctx.lineWidth = 0.6;
+              ctx.moveTo(pts[i].x, pts[i].y);
+              ctx.lineTo(pts[j].x, pts[j].y);
+              ctx.stroke();
+            }
           }
         }
 
@@ -96,7 +101,7 @@ const ParticleMesh = () => {
       window.removeEventListener("mouseleave", onLeave);
       window.removeEventListener("resize", onResize);
     };
-  }, [prefersReduced]);
+  }, [prefersReduced, lightweight]);
 
   return (
     <canvas
@@ -440,6 +445,8 @@ const getUniqueExerciseVisuals = (items) => {
 const LandingPage = () => {
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
+  const isMobile = useIsMobile();
+  const reduceMotion = prefersReducedMotion || isMobile;
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [typed, setTyped] = useState("");
@@ -464,7 +471,7 @@ const LandingPage = () => {
   }, []);
 
   useEffect(() => {
-    if (prefersReducedMotion) {
+    if (reduceMotion) {
       setTyped(words[0]);
       return undefined;
     }
@@ -515,10 +522,10 @@ const LandingPage = () => {
     }, 55);
 
     return () => window.clearInterval(interval);
-  }, [prefersReducedMotion]);
+  }, [reduceMotion]);
 
   useEffect(() => {
-    if (prefersReducedMotion) {
+    if (reduceMotion) {
       setCounters(Object.fromEntries(tickerItems.map((item) => [item.id, item.target])));
       return undefined;
     }
@@ -549,10 +556,10 @@ const LandingPage = () => {
         cancelAnimationFrame(frameId);
       }
     };
-  }, [prefersReducedMotion]);
+  }, [reduceMotion]);
 
   useEffect(() => {
-    if (prefersReducedMotion) {
+    if (reduceMotion) {
       return undefined;
     }
 
@@ -561,10 +568,10 @@ const LandingPage = () => {
     }, 2800);
 
     return () => window.clearInterval(interval);
-  }, [prefersReducedMotion]);
+  }, [reduceMotion]);
 
   useEffect(() => {
-    if (prefersReducedMotion) return undefined;
+    if (reduceMotion) return undefined;
     const onMove = (e) => setSpotlight({ x: e.clientX, y: e.clientY });
     const onLeave = () => setSpotlight({ x: -9999, y: -9999 });
     window.addEventListener("mousemove", onMove);
@@ -573,10 +580,10 @@ const LandingPage = () => {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseleave", onLeave);
     };
-  }, [prefersReducedMotion]);
+  }, [reduceMotion]);
 
   const handleHeroMouseMove = (e) => {
-    if (prefersReducedMotion || !heroSectionRef.current) return;
+    if (reduceMotion || !heroSectionRef.current) return;
     const rect = heroSectionRef.current.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
     const y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
@@ -602,7 +609,7 @@ const LandingPage = () => {
   };
 
   const handleVideoDragStart = (event) => {
-    if (prefersReducedMotion) {
+    if (reduceMotion) {
       return;
     }
 
@@ -648,9 +655,9 @@ const LandingPage = () => {
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white">
-      <ParticleMesh />
+      <ParticleMesh lightweight={isMobile} />
       <div className="page-depth-layer" aria-hidden="true" />
-      {!prefersReducedMotion && (
+      {!reduceMotion && (
         <div
           className="cursor-spotlight"
           aria-hidden="true"
@@ -658,9 +665,9 @@ const LandingPage = () => {
         />
       )}
       <motion.header
-        initial={prefersReducedMotion ? false : { opacity: 0, y: -20 }}
-        animate={prefersReducedMotion ? false : { opacity: 1, y: 0 }}
-        transition={{ duration: prefersReducedMotion ? 0 : 0.5 }}
+        initial={reduceMotion ? false : { opacity: 0, y: -20 }}
+        animate={reduceMotion ? false : { opacity: 1, y: 0 }}
+        transition={{ duration: reduceMotion ? 0 : 0.5 }}
         className={`landing-nav sticky top-0 z-50 border-b border-white/10 bg-black/70 ${scrolled ? "scrolled" : ""}`}
       >
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-4 md:px-6">
@@ -699,10 +706,10 @@ const LandingPage = () => {
         <AnimatePresence>
           {menuOpen ? (
             <motion.div
-              initial={prefersReducedMotion ? false : { y: -20, opacity: 0 }}
-              animate={prefersReducedMotion ? false : { y: 0, opacity: 1 }}
-              exit={prefersReducedMotion ? false : { y: -20, opacity: 0 }}
-              transition={{ duration: prefersReducedMotion ? 0 : 0.28 }}
+              initial={reduceMotion ? false : { y: -20, opacity: 0 }}
+              animate={reduceMotion ? false : { y: 0, opacity: 1 }}
+              exit={reduceMotion ? false : { y: -20, opacity: 0 }}
+              transition={{ duration: reduceMotion ? 0 : 0.28 }}
               className="border-t border-white/10 bg-[#101010] px-4 py-3 md:hidden"
             >
               <div className="space-y-2">
@@ -743,9 +750,9 @@ const LandingPage = () => {
           <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-12 py-24 lg:grid-cols-[minmax(0,0.95fr)_minmax(360px,0.8fr)]">
             <div>
               <motion.div
-                initial={prefersReducedMotion ? false : { opacity: 0, y: -16 }}
-                animate={prefersReducedMotion ? false : { opacity: 1, y: 0 }}
-                transition={{ delay: prefersReducedMotion ? 0 : 0.1, duration: prefersReducedMotion ? 0 : 0.6 }}
+                initial={reduceMotion ? false : { opacity: 0, y: -16 }}
+                animate={reduceMotion ? false : { opacity: 1, y: 0 }}
+                transition={{ delay: reduceMotion ? 0 : 0.1, duration: reduceMotion ? 0 : 0.6 }}
                 className="hero-badge-pill inline-flex items-center gap-2 rounded-full border border-orange-400/25 bg-orange-500/8 px-4 py-2 text-xs uppercase tracking-[0.18em] text-orange-300"
               >
                 <span className="hero-badge-dot h-1.5 w-1.5 rounded-full bg-orange-400" />
@@ -763,18 +770,18 @@ const LandingPage = () => {
               </div>
 
               <motion.p
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-                animate={prefersReducedMotion ? false : { opacity: 1, y: 0 }}
-                transition={{ delay: prefersReducedMotion ? 0 : 0.4, duration: prefersReducedMotion ? 0 : 0.7 }}
+                initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+                animate={reduceMotion ? false : { opacity: 1, y: 0 }}
+                transition={{ delay: reduceMotion ? 0 : 0.4, duration: reduceMotion ? 0 : 0.7 }}
                 className="mt-6 max-w-xl text-base leading-relaxed text-zinc-400 md:text-lg"
               >
                 AI-powered workout plans, habit tracking, and motivation — built for athletes who mean it.
               </motion.p>
 
               <motion.div
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
-                animate={prefersReducedMotion ? false : { opacity: 1, y: 0 }}
-                transition={{ delay: prefersReducedMotion ? 0 : 0.6, duration: prefersReducedMotion ? 0 : 0.7 }}
+                initial={reduceMotion ? false : { opacity: 0, y: 20 }}
+                animate={reduceMotion ? false : { opacity: 1, y: 0 }}
+                transition={{ delay: reduceMotion ? 0 : 0.6, duration: reduceMotion ? 0 : 0.7 }}
                 className="mt-10 flex flex-wrap items-center gap-3"
               >
                 <button
@@ -788,9 +795,9 @@ const LandingPage = () => {
               </motion.div>
 
               <motion.div
-                initial={prefersReducedMotion ? false : { opacity: 0 }}
-                animate={prefersReducedMotion ? false : { opacity: 1 }}
-                transition={{ delay: prefersReducedMotion ? 0 : 0.9, duration: prefersReducedMotion ? 0 : 0.7 }}
+                initial={reduceMotion ? false : { opacity: 0 }}
+                animate={reduceMotion ? false : { opacity: 1 }}
+                transition={{ delay: reduceMotion ? 0 : 0.9, duration: reduceMotion ? 0 : 0.7 }}
                 className="mt-10 flex items-center gap-6"
               >
                 {[["12K+", "Athletes"], ["98%", "Success Rate"], ["100%", "Free"]].map(([val, label]) => (
@@ -803,10 +810,10 @@ const LandingPage = () => {
             </div>
 
             <motion.div
-              initial={prefersReducedMotion ? false : { opacity: 0, x: 60, scale: 0.96 }}
-              animate={prefersReducedMotion ? false : { opacity: 1, x: 0, scale: 1 }}
-              transition={{ delay: prefersReducedMotion ? 0 : 0.35, duration: prefersReducedMotion ? 0 : 0.75, ease: "easeOut" }}
-              style={prefersReducedMotion ? {} : {
+              initial={reduceMotion ? false : { opacity: 0, x: 60, scale: 0.96 }}
+              animate={reduceMotion ? false : { opacity: 1, x: 0, scale: 1 }}
+              transition={{ delay: reduceMotion ? 0 : 0.35, duration: reduceMotion ? 0 : 0.75, ease: "easeOut" }}
+              style={reduceMotion ? {} : {
                 transform: `perspective(1200px) rotateY(${-7 + heroParallax.x * 0.5}deg) rotateX(${3 - heroParallax.y * 0.4}deg)`,
                 transition: "transform 0.15s ease-out",
               }}
@@ -831,35 +838,35 @@ const LandingPage = () => {
                 <div className="hero-collage-grid">
                   <motion.figure
                     className="hero-collage-card hero-collage-card-large"
-                    animate={prefersReducedMotion ? false : { y: [0, -12, 0], rotateZ: [-1, 1, -1] }}
+                    animate={reduceMotion ? false : { y: [0, -12, 0], rotateZ: [-1, 1, -1] }}
                     transition={{ duration: 6.5, repeat: Infinity, ease: "easeInOut" }}
                   >
                     <img src="/images/hero-collage/bodybuilder-shadow.jpg" alt="Bodybuilder silhouette in dramatic light" />
                   </motion.figure>
                   <motion.figure
                     className="hero-collage-card hero-collage-card-tall"
-                    animate={prefersReducedMotion ? false : { y: [0, 10, 0], rotateZ: [1, -1, 1] }}
+                    animate={reduceMotion ? false : { y: [0, 10, 0], rotateZ: [1, -1, 1] }}
                     transition={{ duration: 7.2, repeat: Infinity, ease: "easeInOut" }}
                   >
                     <img src="/images/hero-collage/classic-pose.jpg" alt="Classic bodybuilding pose" />
                   </motion.figure>
                   <motion.figure
                     className="hero-collage-card hero-collage-card-small"
-                    animate={prefersReducedMotion ? false : { y: [0, -8, 0], scale: [1, 1.03, 1] }}
+                    animate={reduceMotion ? false : { y: [0, -8, 0], scale: [1, 1.03, 1] }}
                     transition={{ duration: 5.8, repeat: Infinity, ease: "easeInOut" }}
                   >
                     <img src="/images/hero-collage/body-detail.jpg" alt="Bodybuilder leg and torso detail" />
                   </motion.figure>
                   <motion.figure
                     className="hero-collage-card hero-collage-card-wide"
-                    animate={prefersReducedMotion ? false : { y: [0, 8, 0], scale: [1, 1.025, 1] }}
+                    animate={reduceMotion ? false : { y: [0, 8, 0], scale: [1, 1.025, 1] }}
                     transition={{ duration: 6.2, repeat: Infinity, ease: "easeInOut" }}
                   >
                     <img src="/images/hero-collage/front-pose.jpg" alt="Front bodybuilding pose" />
                   </motion.figure>
                   <motion.figure
                     className="hero-collage-card hero-collage-card-portrait"
-                    animate={prefersReducedMotion ? false : { y: [0, -10, 0], rotateZ: [0.8, -0.8, 0.8] }}
+                    animate={reduceMotion ? false : { y: [0, -10, 0], rotateZ: [0.8, -0.8, 0.8] }}
                     transition={{ duration: 7.8, repeat: Infinity, ease: "easeInOut" }}
                   >
                     <img src="/images/hero-collage/upper-body.jpg" alt="Upper body bodybuilding portrait" />
@@ -874,7 +881,7 @@ const LandingPage = () => {
                     <motion.div
                       key={signal.label}
                       className="hero-signal-chip"
-                      animate={prefersReducedMotion ? false : { y: [0, -7, 0], opacity: [0.82, 1, 0.82] }}
+                      animate={reduceMotion ? false : { y: [0, -7, 0], opacity: [0.82, 1, 0.82] }}
                       transition={{ duration: 3.2 + index * 0.4, repeat: Infinity, ease: "easeInOut", delay: index * 0.18 }}
                     >
                       <span>{signal.label}</span>
@@ -891,7 +898,7 @@ const LandingPage = () => {
                   {heroPulseLines.map((line, index) => (
                     <motion.p
                       key={line}
-                      animate={prefersReducedMotion ? false : { x: [0, 8, 0] }}
+                      animate={reduceMotion ? false : { x: [0, 8, 0] }}
                       transition={{ duration: 2.6, repeat: Infinity, ease: "easeInOut", delay: index * 0.22 }}
                     >
                       <span />
@@ -914,9 +921,9 @@ const LandingPage = () => {
           </div>
 
           <motion.div
-            initial={prefersReducedMotion ? false : { opacity: 0 }}
-            animate={prefersReducedMotion ? false : { opacity: 1 }}
-            transition={{ delay: prefersReducedMotion ? 0 : 1.2, duration: prefersReducedMotion ? 0 : 0.5 }}
+            initial={reduceMotion ? false : { opacity: 0 }}
+            animate={reduceMotion ? false : { opacity: 1 }}
+            transition={{ delay: reduceMotion ? 0 : 1.2, duration: reduceMotion ? 0 : 0.5 }}
             className="absolute bottom-10 left-1/2 -translate-x-1/2"
           >
             <div className="flex flex-col items-center gap-2 text-[10px] uppercase tracking-[0.28em] text-zinc-500">
@@ -962,10 +969,10 @@ const LandingPage = () => {
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={activeInsight.label}
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 18, scale: 0.97 }}
-                    animate={prefersReducedMotion ? false : { opacity: 1, y: 0, scale: 1 }}
-                    exit={prefersReducedMotion ? false : { opacity: 0, y: -18, scale: 0.97 }}
-                    transition={{ duration: prefersReducedMotion ? 0 : 0.35 }}
+                    initial={reduceMotion ? false : { opacity: 0, y: 18, scale: 0.97 }}
+                    animate={reduceMotion ? false : { opacity: 1, y: 0, scale: 1 }}
+                    exit={reduceMotion ? false : { opacity: 0, y: -18, scale: 0.97 }}
+                    transition={{ duration: reduceMotion ? 0 : 0.35 }}
                     className="feature-radar-card"
                   >
                     <p className="feature-radar-label">{activeInsight.label}</p>
@@ -984,9 +991,9 @@ const LandingPage = () => {
                       {activeInsight.activity.map((item, index) => (
                         <motion.p
                           key={`${activeInsight.label}-${item}`}
-                          initial={prefersReducedMotion ? false : { opacity: 0, x: -10 }}
-                          animate={prefersReducedMotion ? false : { opacity: 1, x: 0 }}
-                          transition={{ delay: prefersReducedMotion ? 0 : index * 0.08 }}
+                          initial={reduceMotion ? false : { opacity: 0, x: -10 }}
+                          animate={reduceMotion ? false : { opacity: 1, x: 0 }}
+                          transition={{ delay: reduceMotion ? 0 : index * 0.08 }}
                         >
                           <span />
                           {item}
@@ -1025,7 +1032,7 @@ const LandingPage = () => {
             {featureCards.map((feature, index) => (
               <Reveal key={feature.title} delay={index * 120}>
                 <motion.article
-                  whileHover={prefersReducedMotion ? undefined : { y: -8, transition: { duration: 0.3, ease: [0.34, 1.56, 0.64, 1] } }}
+                  whileHover={reduceMotion ? undefined : { y: -8, transition: { duration: 0.3, ease: [0.34, 1.56, 0.64, 1] } }}
                   className="feature-card-premium group rounded-2xl border border-white/8 bg-[#111]/80 p-5 backdrop-blur-sm"
                 >
                   <div className="feature-card-media-premium overflow-hidden rounded-xl border border-white/6">
@@ -1033,8 +1040,8 @@ const LandingPage = () => {
                   </div>
                   <div className="mt-5 flex items-start gap-3">
                     <motion.div
-                      whileHover={prefersReducedMotion ? undefined : { scale: 1.12, rotate: 6 }}
-                      transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: "backOut" }}
+                      whileHover={reduceMotion ? undefined : { scale: 1.12, rotate: 6 }}
+                      transition={{ duration: reduceMotion ? 0 : 0.25, ease: "backOut" }}
                       className="inline-grid h-11 w-11 flex-shrink-0 place-items-center rounded-xl bg-orange-500/12 text-xl ring-1 ring-orange-500/20"
                     >
                       {feature.icon}
@@ -1072,8 +1079,8 @@ const LandingPage = () => {
               <motion.article
                 key={`${exercise.title}-${index}`}
                 className="exercise-visual-card"
-                whileHover={prefersReducedMotion ? undefined : { y: -10, rotateY: -4, scale: 1.02 }}
-                transition={{ duration: prefersReducedMotion ? 0 : 0.28 }}
+                whileHover={reduceMotion ? undefined : { y: -10, rotateY: -4, scale: 1.02 }}
+                transition={{ duration: reduceMotion ? 0 : 0.28 }}
               >
                 <div className="exercise-visual-image">
                   <img src={exercise.image} alt={`${exercise.title} muscle anatomy guide`} />
@@ -1192,11 +1199,11 @@ const LandingPage = () => {
                   {steps.map((step, index) => (
                     <Reveal key={step.number} delay={index * 120}>
                       <motion.div
-                        whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+                        whileHover={reduceMotion ? undefined : { y: -2 }}
                         className="flex items-start gap-3 rounded-xl border border-white/10 bg-black/30 p-3"
                       >
                         <motion.span
-                          whileHover={prefersReducedMotion ? undefined : { scale: 1.1, backgroundColor: "#f97316", color: "#fff" }}
+                          whileHover={reduceMotion ? undefined : { scale: 1.1, backgroundColor: "#f97316", color: "#fff" }}
                           className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full border border-orange-400/40 bg-orange-500/10 text-sm font-bold text-orange-200"
                         >
                           {step.number}
@@ -1218,7 +1225,7 @@ const LandingPage = () => {
                   src="/images/todo-tracker-showcase.webp"
                   alt="GymForge daily todo tracker showing workout progress and completed habits"
                   className="tracker-showcase-image"
-                  animate={prefersReducedMotion ? false : { y: [0, -10, 0] }}
+                  animate={reduceMotion ? false : { y: [0, -10, 0] }}
                   transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
                 />
                 <div className="tracker-showcase-panel">
@@ -1243,7 +1250,7 @@ const LandingPage = () => {
               {duplicatedTestimonials.map((item, index) => (
                 <motion.article
                   key={`${item.name}-${index}`}
-                  whileHover={prefersReducedMotion ? undefined : { scale: 1.02, borderColor: "rgba(249,115,22,0.3)" }}
+                  whileHover={reduceMotion ? undefined : { scale: 1.02, borderColor: "rgba(249,115,22,0.3)" }}
                   className="w-[320px] flex-shrink-0 rounded-2xl border border-white/10 bg-[#141414] p-5"
                 >
                   <p className="text-sm leading-relaxed text-zinc-200">"{item.quote}"</p>

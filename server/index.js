@@ -79,7 +79,7 @@ app.use("/api", (req, res, next) => {
     mongoose.connection.readyState !== 1
   ) {
     return res.status(503).json({
-      message: "Service starting up. Database not yet connected — please try again in a few seconds."
+      message: "Service starting up. Database not yet connected. Please try again in a few seconds."
     });
   }
   return next();
