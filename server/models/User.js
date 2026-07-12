@@ -9,7 +9,7 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, select: false },
     googleId: { type: String, default: null, index: true },
     avatar: { type: String, default: "" },
-    dietPreference: { type: String, enum: ["veg", "non-veg"], default: "veg" },
+    dietPreference: { type: String, enum: ["veg", "nn-veg"], default: "veg" },
     isOnboarded: { type: Boolean, default: false },
     refreshToken: { type: String, default: null, select: false },
     createdAt: { type: Date, default: Date.now }
