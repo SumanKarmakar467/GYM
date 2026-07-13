@@ -11,7 +11,7 @@ const userSchema = new mongoose.Schema(
     avatar: { type: String, default: "" },
     dietPreference: { type: String, enum: ["veg", "non-veg"], default: "veg" },
     isOnboarded: { type: Boolean, default: false },
-    refreshToken: { type: String, default: null, selet: false },
+    refreshToken: { type: String, default: null, select: false },
     createdAt: { type: Date, default: Date.now }
   },
   { versionKey: false }
