@@ -12,7 +12,7 @@ const shouldUseLocal = () => {
   // ephemeral unless a persistent disk is attached, so MongoDB should remain the
   // primary production database.
   if (process.env.DISABLE_LOCAL_DB_FALLBACK === "true") return false;
-  if (process.env.NODE_ENV === "production" && process.env.ALLOW_PRODUCTION_LOCAL_DB_FALLBACK !== "true") {
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_PRODUCTION_LOCAL_DB_FALLBACK === "false") {
     return false;
   }
   return mongoose.connection.readyState !== 1;

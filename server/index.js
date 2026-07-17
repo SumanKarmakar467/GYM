@@ -122,7 +122,7 @@ app.get("/api/health", (req, res) => {
     localFallbackActive,
     mongoReadyState: mongoose.connection.readyState,
     mongoUriConfigured: Boolean(process.env.MONGO_URI),
-    retryMongo: process.env.RETRY_MONGO === "true"
+    retryMongo: process.env.RETRY_MONGO !== "false"
   });
 });
 
@@ -161,7 +161,7 @@ const connectWithRetry = async () => {
       error?.message || error
     );
 
-    if (process.env.RETRY_MONGO === "true") {
+    if (process.env.RETRY_MONGO !== "false") {
       setTimeout(connectWithRetry, MONGO_RETRY_MS);
     }
   }
