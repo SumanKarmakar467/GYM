@@ -8,11 +8,13 @@ const __dirname = path.dirname(__filename);
 const dataDir = path.resolve(__dirname, "../.local-db");
 
 const shouldUseLocal = () => {
-  // Never use local fallback in production — Render's filesystem is ephemeral and
-  // silently storing data there causes a race: registrations written to JSON during
-  // cold-start are lost once MongoDB connects, making those users unable to log in.
-  if (process.env.NODE_ENV === "production") return false;
+  // Production fallback is an explicit emergency mode. Render's filesystem is
+  // ephemeral unless a persistent disk is attached, so MongoDB should remain the
+  // primary production database.
   if (process.env.DISABLE_LOCAL_DB_FALLBACK === "true") return false;
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_PRODUCTION_LOCAL_DB_FALLBACK !== "true") {
+    return false;
+  }
   return mongoose.connection.readyState !== 1;
 };
 

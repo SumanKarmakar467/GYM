@@ -26,6 +26,9 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, ".env") });
 
 const app = express();
+const DB_READY_WAIT_MS = Number(process.env.DB_READY_WAIT_MS) || 15_000;
+const DB_READY_POLL_MS = 250;
+const MONGO_RETRY_MS = Number(process.env.MONGO_RETRY_MS) || 10_000;
 
 const defaultOrigins = ["https://gym-tan-theta.vercel.app", "http://localhost:5173"];
 const allowedOrigins = Array.from(
@@ -68,18 +71,40 @@ app.use(cookieParser());
 app.use(passport.initialize());
 app.use(rateLimiter);
 
-// In production, block non-health API requests until MongoDB is connected.
-// This prevents the cold-start race where Render boots the server before the
-// DB connection is ready and registrations silently land in local JSON storage.
-app.use("/api", (req, res, next) => {
+const waitForMongoConnection = async (timeoutMs = DB_READY_WAIT_MS) => {
+  if (mongoose.connection.readyState === 1) {
+    return true;
+  }
+
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, DB_READY_POLL_MS));
+    if (mongoose.connection.readyState === 1) {
+      return true;
+    }
+  }
+
+  return mongoose.connection.readyState === 1;
+};
+
+// In production, hold non-health API requests briefly while MongoDB finishes
+// connecting. This avoids a Render cold-start race where the app is already
+// serving traffic but registration receives an immediate 503.
+app.use("/api", async (req, res, next) => {
   const isHealthCheck = req.path === "/health" || req.path.startsWith("/health");
   if (
     !isHealthCheck &&
     process.env.NODE_ENV === "production" &&
-    mongoose.connection.readyState !== 1
+    mongoose.connection.readyState !== 1 &&
+    !isLocalDataFallbackActive()
   ) {
+    const isReady = await waitForMongoConnection();
+    if (isReady) {
+      return next();
+    }
+
     return res.status(503).json({
-      message: "Service starting up. Database not yet connected. Please try again in a few seconds."
+      message: "Database is still starting up. Please try again in a few seconds."
     });
   }
   return next();
@@ -94,7 +119,10 @@ app.get("/api/health", (req, res) => {
     timestamp: new Date().toISOString(),
     database: mongoConnected ? "mongodb" : localFallbackActive ? "local-json-fallback" : "unavailable",
     mongoConnected,
-    localFallbackActive
+    localFallbackActive,
+    mongoReadyState: mongoose.connection.readyState,
+    mongoUriConfigured: Boolean(process.env.MONGO_URI),
+    retryMongo: process.env.RETRY_MONGO === "true"
   });
 });
 
@@ -126,10 +154,15 @@ const connectWithRetry = async () => {
     await connectDB();
   } catch (error) {
     // eslint-disable-next-line no-console
-    console.warn("MongoDB connection failed. Using local JSON database fallback.", error?.message || error);
+    console.warn(
+      isLocalDataFallbackActive()
+        ? "MongoDB connection failed. Using local JSON database fallback."
+        : "MongoDB connection failed. Database-backed routes are unavailable until it connects.",
+      error?.message || error
+    );
 
     if (process.env.RETRY_MONGO === "true") {
-      setTimeout(connectWithRetry, 60_000);
+      setTimeout(connectWithRetry, MONGO_RETRY_MS);
     }
   }
 };

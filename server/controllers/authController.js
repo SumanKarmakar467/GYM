@@ -242,9 +242,6 @@ const sanitizeUser = (user) => ({
 
 const isDatabaseConnected = () => {
   if (mongoose.connection.readyState === 1) return true;
-  // In production the local JSON fallback is disabled, so treat a non-connected
-  // state as unavailable rather than silently routing to ephemeral storage.
-  if (process.env.NODE_ENV === "production") return false;
   return isLocalDataFallbackActive();
 };
 

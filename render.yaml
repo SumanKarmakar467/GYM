@@ -28,6 +28,8 @@ services:
         value: production
       - key: DISABLE_LOCAL_DB_FALLBACK
         value: "false"
+      - key: ALLOW_PRODUCTION_LOCAL_DB_FALLBACK
+        value: "true"
       - key: RETRY_MONGO
         value: "true"
       - key: MONGO_DNS_SERVERS
