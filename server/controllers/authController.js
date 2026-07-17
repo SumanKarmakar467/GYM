@@ -15,6 +15,7 @@ import {
   verifyRefreshToken
 } from "../services/tokenService.js";
 import { recordActivity } from "../services/activityService.js";
+import { ensureShowcaseUserData } from "../services/showcaseUser.js";
 import { verifyFirebaseIdToken } from "../services/firebaseAuth.js";
 import { isLocalDataFallbackActive } from "../utils/localModel.js";
 
@@ -300,6 +301,7 @@ export const register = async (req, res) => {
     });
 
     await issueAuthTokens(res, user);
+    await ensureShowcaseUserData(user);
     await recordActivity(user._id, "register", "Registered with email and password.");
 
     return res.status(201).json({ user: sanitizeUser(user) });
@@ -339,6 +341,7 @@ export const login = async (req, res) => {
     }
 
     await issueAuthTokens(res, user);
+    await ensureShowcaseUserData(user);
     await recordActivity(user._id, "login", "Logged in with email and password.");
 
     return res.json({ user: sanitizeUser(user) });
@@ -371,7 +374,10 @@ export const demoLogin = async (req, res) => {
   }
 };
 
-export const me = async (req, res) => res.json({ user: sanitizeUser(req.user) });
+export const me = async (req, res) => {
+  await ensureShowcaseUserData(req.user);
+  return res.json({ user: sanitizeUser(req.user) });
+};
 
 export const firebaseAuth = async (req, res) => {
   try {
@@ -426,6 +432,7 @@ export const firebaseAuth = async (req, res) => {
       }
     }
 
+    await ensureShowcaseUserData(user);
     await issueAuthTokens(res, user);
     await recordActivity(user._id, "login", "Logged in with Google.");
     return res.json({ user: sanitizeUser(user) });
