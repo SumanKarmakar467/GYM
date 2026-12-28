@@ -14,7 +14,9 @@ const configureMongoSrvDns = () => {
   const currentServers = dns.getServers();
   const shouldUseFallback =
     configuredServers.length > 0 ||
-    (process.env.NODE_ENV !== "production" && currentServers.length > 0 && currentServers.every((server) => server.startsWith("127.")));
+    (process.env.NODE_ENV !== "production" &&
+      currentServers.length > 0 &&
+      currentServers.every((server) => server.startsWith("127.")));
 
   if (!shouldUseFallback) {
     return;
@@ -37,9 +39,13 @@ const connectDB = async () => {
 
   await mongoose.connect(process.env.MONGO_URI, {
     ...(dbName ? { dbName } : {}),
-    serverSelectionTimeoutMS: 5000
+    serverSelectionTimeoutMS: 5000,
   });
-  // eslint-disable-next-line no-console
+  const hello = await mongoose.connection.db.admin().command({ hello: 1 });
+  if (!hello.setName && hello.msg !== "isdbgrid") {
+    await mongoose.disconnect();
+    throw Error("GymForge needs a replica set or sharded cluster");
+  }
   console.log("MongoDB connected");
 };
 

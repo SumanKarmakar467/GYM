@@ -1,0 +1,142 @@
+.gf-content .energy-summary {
+  background: #08090b;
+  border: 1px solid var(--border-subtle);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(255px, 1fr);
+  gap: 5%;
+  align-items: center;
+  border-radius: 14px;
+  padding: 10px 6% 12px;
+}
+.golden-dial {
+  display: grid;
+  place-items: center;
+  max-width: 310px;
+  width: 100%;
+  justify-self: center;
+}
+.golden-dial > * {
+  grid-area: 1/1;
+  text-align: center;
+}
+.golden-dial canvas {
+  width: 100%;
+  aspect-ratio: 1;
+}
+.golden-dial strong {
+  display: block;
+  font: 600 clamp(21px, 2.3vw, 32px) var(--numbers);
+  letter-spacing: -0.07em;
+}
+.energy-summary h2,
+.roster-visual h2 {
+  font: 650 25px var(--display);
+  margin-bottom: 10px;
+}
+.gf-content .energy-summary button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 14px 0;
+  color: var(--text-primary);
+  border-radius: 0;
+  font-weight: 600;
+}
+.energy-summary button i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.energy-summary b {
+  margin-left: auto;
+  font: 500 14px var(--numbers);
+}
+.energy-summary a {
+  display: inline-block;
+  margin-top: 16px;
+}
+.gf-content .energy-summary button:hover,
+.gf-content .energy-summary button[aria-pressed="true"] {
+  color: var(--brand-secondary);
+}
+@media (max-width: 760px) {
+  .gf-content .energy-summary {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding: 0 6% 22px;
+  }
+  .golden-dial {
+    max-width: 260px;
+  }
+}
+
+.roster-visual {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(235px, 1fr);
+  gap: 3%;
+  align-items: center;
+  background: #050608;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 20px;
+}
+.roster-visual h2 {
+  margin: 10px 0 18px;
+}
+.roster-visual select,
+.roster-visual p {
+  margin-block: 10px;
+}
+.holo-floor {
+  height: clamp(240px, 23vw, 410px);
+  min-width: 0;
+  position: relative;
+}
+.gold-static {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+}
+.gold-static img {
+  max-height: 195px;
+  min-width: 0;
+  object-fit: contain;
+}
+.gold-static > img {
+  width: 16%;
+}
+.gf-content .gold-static button {
+  padding: 0;
+  max-width: 13%;
+  background: none;
+  border: 0;
+  opacity: 0.56;
+}
+.gold-static button[aria-pressed="true"] {
+  opacity: 1;
+  transform: scale(1.14);
+}
+@media (max-width: 900px) {
+  .roster-visual {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .holo-floor {
+    height: clamp(160px, 42vw, 270px);
+  }
+}
+
+.golden-dial .solid-rings {
+  width: 100%;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 0 8px #e9943436);
+}
+.solid-rings + div {
+  position: relative;
+  pointer-events: none;
+}

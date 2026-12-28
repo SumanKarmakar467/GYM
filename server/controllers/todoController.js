@@ -1,3 +1,5 @@
+import WorkoutPlan from "../models/WorkoutPlan.js";
+import { toggleExercise } from "../services/coaching.js";
 import TodoItem from "../models/TodoItem.js";
 import { recordActivity } from "../services/activityService.js";
 
@@ -52,6 +54,22 @@ const computeStreakFromCompletedDates = (completedDates) => {
   return streak;
 };
 
+async function scheduled(user, items) {
+  if (!user.gymId) return items;
+  const coached = await WorkoutPlan.find({
+    userId: user._id,
+    gymId: user.gymId,
+    source: "trainer",
+    status: "active",
+  })
+    .select("effectiveFrom endDate")
+    .lean();
+  return items.filter((item) => {
+    if (item.completed || !item.workoutPlanId) return true;
+    const plan = coached.find((p) => p.effectiveFrom <= item.date && p.endDate > item.date);
+    return !plan || String(item.workoutPlanId) === String(plan._id);
+  });
+}
 export const getTodos = async (req, res) => {
   try {
     const filter = { userId: req.user._id };
@@ -61,7 +79,7 @@ export const getTodos = async (req, res) => {
     }
 
     const todos = await TodoItem.find(filter).sort({ date: 1, weekNum: 1, dayNum: 1, exerciseIndex: 1 });
-    return res.json(todos);
+    return res.json(await scheduled(req.user, todos));
   } catch {
     return res.status(500).json({ message: "Failed to fetch todos." });
   }
@@ -85,7 +103,7 @@ export const createTodo = async (req, res) => {
       exerciseName,
       exerciseIndex: Number(req.body?.exerciseIndex) || 0,
       completed: false,
-      completedAt: null
+      completedAt: null,
     });
 
     await recordActivity(req.user._id, "todo_created", `Created todo: ${exerciseName}.`, { date });
@@ -96,7 +114,7 @@ export const createTodo = async (req, res) => {
   }
 };
 
-export const toggleTodo = async (req, res) => {
+export const toggleTodo = async (req, res, next) => {
   try {
     const todo = await TodoItem.findOne({ _id: req.params.id, userId: req.user._id });
 
@@ -104,9 +122,9 @@ export const toggleTodo = async (req, res) => {
       return res.status(404).json({ message: "Todo not found." });
     }
 
-    const targetCompleted =
-      typeof req.body?.completed === "boolean" ? req.body.completed : !todo.completed;
+    const targetCompleted = typeof req.body?.completed === "boolean" ? req.body.completed : !todo.completed;
 
+    if (todo.workoutPlanId) return res.json(await toggleExercise(todo, targetCompleted, req.body));
     todo.completed = targetCompleted;
     todo.completedAt = targetCompleted ? new Date() : null;
     await todo.save();
@@ -115,12 +133,12 @@ export const toggleTodo = async (req, res) => {
       req.user._id,
       targetCompleted ? "todo_completed" : "todo_reopened",
       `${targetCompleted ? "Completed" : "Reopened"} todo: ${todo.exerciseName}.`,
-      { todoId: todo._id, date: todo.date }
+      { todoId: todo._id, date: todo.date },
     );
 
     return res.json(todo);
-  } catch {
-    return res.status(500).json({ message: "Failed to update todo." });
+  } catch (e) {
+    return next(e);
   }
 };
 
@@ -134,7 +152,7 @@ export const deleteTodo = async (req, res) => {
 
     await recordActivity(req.user._id, "todo_deleted", `Deleted todo: ${deleted.exerciseName}.`, {
       todoId: deleted._id,
-      date: deleted.date
+      date: deleted.date,
     });
 
     return res.json({ message: "Todo deleted." });
@@ -153,7 +171,10 @@ export const getTodoStats = async (req, res) => {
       return toYmd(date);
     });
 
-    const todos = await TodoItem.find({ userId: req.user._id, date: { $in: weekDates } });
+    const todos = await scheduled(
+      req.user,
+      await TodoItem.find({ userId: req.user._id, date: { $in: weekDates } }),
+    );
 
     const daily = weekDates.map((date) => {
       const items = todos.filter((todo) => todo.date === date);
@@ -164,7 +185,7 @@ export const getTodoStats = async (req, res) => {
         date,
         total: items.length,
         completed,
-        percent
+        percent,
       };
     });
 
@@ -172,7 +193,7 @@ export const getTodoStats = async (req, res) => {
     const completedTotal = todos.filter((todo) => todo.completed).length;
     const completedTodos = await TodoItem.find({ userId: req.user._id, completed: true }).sort({ date: -1 });
     const completedDates = Array.from(new Set(completedTodos.map((todo) => todo.date))).sort((a, b) =>
-      a > b ? -1 : 1
+      a > b ? -1 : 1,
     );
     const streak = computeStreakFromCompletedDates(completedDates);
 
@@ -181,7 +202,7 @@ export const getTodoStats = async (req, res) => {
       completed: completedTotal,
       percent: total > 0 ? Math.round((completedTotal / total) * 100) : 0,
       daily,
-      streak
+      streak,
     });
   } catch {
     return res.status(500).json({ message: "Failed to fetch todo stats." });
@@ -192,7 +213,7 @@ export const getTodoStreak = async (req, res) => {
   try {
     const completedTodos = await TodoItem.find({ userId: req.user._id, completed: true }).sort({ date: -1 });
     const completedDates = Array.from(new Set(completedTodos.map((todo) => todo.date))).sort((a, b) =>
-      a > b ? -1 : 1
+      a > b ? -1 : 1,
     );
     const streak = computeStreakFromCompletedDates(completedDates);
     return res.json({ streak });

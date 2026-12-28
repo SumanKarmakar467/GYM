@@ -1,3 +1,4 @@
+import adminRoutes from "./routes/adminRoutes.js";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -7,7 +8,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import connectDB from "./config/db.js";
 import passport from "./config/passport.js";
-import adminRoutes from "./routes/adminRoutes.js";
+import workspace from "./routes/workspace.js";
 import authRoutes from "./routes/authRoutes.js";
 import dietRoutes from "./routes/dietRoutes.js";
 import mediaRoutes from "./routes/mediaRoutes.js";
@@ -25,20 +26,31 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.resolve(__dirname, ".env") });
 
-const app = express();
+if (process.env.NODE_ENV === "production") {
+  const { JWT_SECRET, JWT_REFRESH_SECRET, FRONTEND_URL } = process.env;
+  if (
+    !FRONTEND_URL ||
+    [JWT_SECRET, JWT_REFRESH_SECRET].some((s) => !s || s.length < 32 || s.startsWith("replace-with")) ||
+    JWT_SECRET === JWT_REFRESH_SECRET
+  )
+    throw Error("Set distinct strong JWT secrets and FRONTEND_URL");
+}
+export const app = express();
+if (process.env.TRUST_PROXY_HOPS === "1") app.set("trust proxy", 1);
+
 const DB_READY_WAIT_MS = Number(process.env.DB_READY_WAIT_MS) || 15_000;
 const DB_READY_POLL_MS = 250;
 const MONGO_RETRY_MS = Number(process.env.MONGO_RETRY_MS) || 10_000;
 
-const defaultOrigins = ["https://gym-tan-theta.vercel.app", "http://localhost:5173"];
+const defaultOrigins = process.env.NODE_ENV === "production" ? [] : ["http://localhost:5173"];
 const allowedOrigins = Array.from(
   new Set(
     String(process.env.FRONTEND_URL || defaultOrigins.join(","))
       .split(",")
       .map((origin) => origin.trim())
       .filter(Boolean)
-      .concat(defaultOrigins)
-  )
+      .concat(defaultOrigins),
+  ),
 );
 const isAllowedLocalDevOrigin = (origin) => {
   if (process.env.NODE_ENV === "production") {
@@ -59,17 +71,28 @@ app.use(
       if (!origin || allowedOrigins.includes(origin) || isAllowedLocalDevOrigin(origin)) {
         callback(null, true);
       } else {
-        callback(new Error("CORS origin not allowed"));
+        callback(Object.assign(Error("Forbidden"), { statusCode: 403 }));
       }
     },
-    credentials: true
-  })
+    credentials: true,
+  }),
 );
 
+app.use("/api", (req, res, next) => {
+  res.set("Cache-Control", "private, no-store");
+  if (
+    !["GET", "HEAD", "OPTIONS"].includes(req.method) &&
+    !req.headers.origin &&
+    req.headers["x-gymforge"] !== "1"
+  )
+    return res.status(403).json({ message: "Origin required" });
+  next();
+});
 app.use(express.json({ limit: "10mb" }));
 app.use(cookieParser());
 app.use(passport.initialize());
 app.use(rateLimiter);
+mongoose.set("bufferCommands", false);
 
 const waitForMongoConnection = async (timeoutMs = DB_READY_WAIT_MS) => {
   if (mongoose.connection.readyState === 1) {
@@ -94,7 +117,7 @@ app.use("/api", async (req, res, next) => {
   const isHealthCheck = req.path === "/health" || req.path.startsWith("/health");
   if (
     !isHealthCheck &&
-    process.env.NODE_ENV === "production" &&
+    req.path !== "/auth/logout" &&
     mongoose.connection.readyState !== 1 &&
     !isLocalDataFallbackActive()
   ) {
@@ -104,7 +127,7 @@ app.use("/api", async (req, res, next) => {
     }
 
     return res.status(503).json({
-      message: "Database is still starting up. Please try again in a few seconds."
+      message: "Database is still starting up. Please try again in a few seconds.",
     });
   }
   return next();
@@ -122,7 +145,7 @@ app.get("/api/health", (req, res) => {
     localFallbackActive,
     mongoReadyState: mongoose.connection.readyState,
     mongoUriConfigured: Boolean(process.env.MONGO_URI),
-    retryMongo: process.env.RETRY_MONGO !== "false"
+    retryMongo: process.env.RETRY_MONGO !== "false",
   });
 });
 
@@ -132,6 +155,7 @@ app.get("/health", (req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api", workspace);
 app.use("/api/diet", dietRoutes);
 app.use("/api/media", mediaRoutes);
 app.use("/api/onboarding", onboardingRoutes);
@@ -142,23 +166,27 @@ app.use("/api/wallpaper", wallpaperRoutes);
 
 app.use(errorHandler);
 
-setInterval(() => {
-  const url = String(process.env.BACKEND_URL || "").trim().replace(/\/+$/, "");
-  if (url) {
-    fetch(`${url}/health`).catch(() => {});
-  }
-}, 9 * 60 * 1000);
+if (process.env.NODE_ENV !== "test")
+  setInterval(
+    () => {
+      const url = String(process.env.BACKEND_URL || "")
+        .trim()
+        .replace(/\/+$/, "");
+      if (url) {
+        fetch(`${url}/health`).catch(() => {});
+      }
+    },
+    9 * 60 * 1000,
+  );
 
 const connectWithRetry = async () => {
   try {
     await connectDB();
   } catch (error) {
-    // eslint-disable-next-line no-console
     console.warn(
       isLocalDataFallbackActive()
         ? "MongoDB connection failed. Using local JSON database fallback."
         : "MongoDB connection failed. Database-backed routes are unavailable until it connects.",
-      error?.message || error
     );
 
     if (process.env.RETRY_MONGO !== "false") {
@@ -170,13 +198,11 @@ const connectWithRetry = async () => {
 const start = async () => {
   const port = Number(process.env.PORT) || 5000;
   const server = app.listen(port, () => {
-    // eslint-disable-next-line no-console
     console.log(`GymForge server running on port ${port}`);
   });
 
   server.on("error", (error) => {
     if (error?.code === "EADDRINUSE") {
-      // eslint-disable-next-line no-console
       console.error(`Port ${port} is already in use. Stop the existing server or set a different PORT.`);
       process.exit(1);
     }
@@ -187,8 +213,8 @@ const start = async () => {
   await connectWithRetry();
 };
 
-start().catch((error) => {
-  // eslint-disable-next-line no-console
-  console.error("Server start failed", error);
-  process.exit(1);
-});
+if (process.env.NODE_ENV !== "test")
+  start().catch((error) => {
+    console.error("Server start failed");
+    process.exit(1);
+  });

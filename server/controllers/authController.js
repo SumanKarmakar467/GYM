@@ -1,10 +1,11 @@
+import { active, digest, nonce } from "../services/session.js";
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
 import OnboardingProfile from "../models/OnboardingProfile.js";
-import DietLog from "../models/DietLog.js";
+import { editAccount } from "../services/owner.js";
 import TodoItem from "../models/TodoItem.js";
 import User from "../models/User.js";
-import WallpaperConfig from "../models/WallpaperConfig.js";
+
 import WorkoutPlan from "../models/WorkoutPlan.js";
 import {
   REFRESH_COOKIE_NAME,
@@ -12,38 +13,23 @@ import {
   setAuthCookies,
   signAccessToken,
   signRefreshToken,
-  verifyRefreshToken
+  verifyRefreshToken,
 } from "../services/tokenService.js";
 import { recordActivity } from "../services/activityService.js";
-import { ensureShowcaseUserData } from "../services/showcaseUser.js";
 import { verifyFirebaseIdToken } from "../services/firebaseAuth.js";
 import { isLocalDataFallbackActive } from "../utils/localModel.js";
 
-const normalizeEmail = (value) => String(value || "").trim().toLowerCase();
+const normalizeEmail = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase();
 const getFrontendUrl = () =>
   String(process.env.FRONTEND_URL || "http://localhost:5173")
     .split(",")
     .map((value) => value.trim())
     .find(Boolean) || "http://localhost:5173";
 
-const getAdminEmails = () => {
-  const fromList = String(process.env.ADMIN_EMAILS || "")
-    .split(",")
-    .map((email) => normalizeEmail(email))
-    .filter(Boolean);
-
-  const fromSingle = normalizeEmail(process.env.ADMIN_EMAIL);
-
-  const adminEmails = new Set([...fromList, fromSingle]);
-  return adminEmails;
-};
-
-const getAdminPassword = () => String(process.env.ADMIN_PASSWORD || "");
-
-const isAdminEmail = (email) => getAdminEmails().has(normalizeEmail(email));
-
-const isDemoLoginEnabled = () => process.env.ENABLE_DEMO_LOGIN !== "false";
-
+const isDemoLoginEnabled = () => isLocalDataFallbackActive() && process.env.ENABLE_DEMO_LOGIN === "true";
 const buildDemoPlan = (userId) => ({
   userId,
   planName: "Demo Muscle Builder",
@@ -67,9 +53,9 @@ const buildDemoPlan = (userId) => ({
         exercises: [
           { name: "Barbell Bench Press", sets: 4, reps: "6-8", rest: "90s", notes: "Control the eccentric." },
           { name: "Dumbbell Shoulder Press", sets: 3, reps: "8-10", rest: "75s", notes: "Keep ribs down." },
-          { name: "Incline Cable Fly", sets: 3, reps: "12-15", rest: "60s", notes: "Squeeze at the top." }
+          { name: "Incline Cable Fly", sets: 3, reps: "12-15", rest: "60s", notes: "Squeeze at the top." },
         ],
-        cooldown: "Chest and triceps stretch"
+        cooldown: "Chest and triceps stretch",
       },
       {
         dayName: "Tuesday",
@@ -79,9 +65,9 @@ const buildDemoPlan = (userId) => ({
         exercises: [
           { name: "Lat Pulldown", sets: 4, reps: "8-12", rest: "75s", notes: "Drive elbows down." },
           { name: "Cable Row", sets: 3, reps: "10-12", rest: "75s", notes: "Pause on each rep." },
-          { name: "Incline Curl", sets: 3, reps: "10-12", rest: "60s", notes: "Slow negative." }
+          { name: "Incline Curl", sets: 3, reps: "10-12", rest: "60s", notes: "Slow negative." },
         ],
-        cooldown: "Lat and biceps stretch"
+        cooldown: "Lat and biceps stretch",
       },
       {
         dayName: "Wednesday",
@@ -91,9 +77,9 @@ const buildDemoPlan = (userId) => ({
         exercises: [
           { name: "Bodyweight Squat", sets: 4, reps: "12-15", rest: "60s", notes: "Full depth." },
           { name: "Bulgarian Split Squat", sets: 3, reps: "8-10 each", rest: "75s", notes: "Stay balanced." },
-          { name: "Barbell Calf Raise", sets: 4, reps: "12-15", rest: "45s", notes: "Pause at peak." }
+          { name: "Barbell Calf Raise", sets: 4, reps: "12-15", rest: "45s", notes: "Pause at peak." },
         ],
-        cooldown: "Quad and hamstring stretch"
+        cooldown: "Quad and hamstring stretch",
       },
       {
         dayName: "Thursday",
@@ -101,7 +87,7 @@ const buildDemoPlan = (userId) => ({
         isRestDay: true,
         warmup: "Easy walk",
         exercises: [],
-        cooldown: "10 min mobility flow"
+        cooldown: "10 min mobility flow",
       },
       {
         dayName: "Friday",
@@ -111,9 +97,9 @@ const buildDemoPlan = (userId) => ({
         exercises: [
           { name: "Dumbbell Press", sets: 3, reps: "10-12", rest: "75s", notes: "Smooth tempo." },
           { name: "Pull-up", sets: 4, reps: "AMRAP", rest: "90s", notes: "Use assistance if needed." },
-          { name: "Cable Lateral Raise", sets: 3, reps: "12-15", rest: "45s", notes: "Lead with elbows." }
+          { name: "Cable Lateral Raise", sets: 3, reps: "12-15", rest: "45s", notes: "Lead with elbows." },
         ],
-        cooldown: "Shoulder mobility"
+        cooldown: "Shoulder mobility",
       },
       {
         dayName: "Saturday",
@@ -123,9 +109,9 @@ const buildDemoPlan = (userId) => ({
         exercises: [
           { name: "Push-up", sets: 4, reps: "12-20", rest: "45s", notes: "Keep a straight line." },
           { name: "Barbell Lunge", sets: 3, reps: "10 each", rest: "60s", notes: "Soft landing." },
-          { name: "Core / Finisher", sets: 3, reps: "45s", rest: "45s", notes: "Stay braced." }
+          { name: "Core / Finisher", sets: 3, reps: "45s", rest: "45s", notes: "Stay braced." },
         ],
-        cooldown: "Full-body stretch"
+        cooldown: "Full-body stretch",
       },
       {
         dayName: "Sunday",
@@ -133,10 +119,10 @@ const buildDemoPlan = (userId) => ({
         isRestDay: true,
         warmup: "Breathing reset",
         exercises: [],
-        cooldown: "Light stretching"
-      }
-    ]
-  }))
+        cooldown: "Light stretching",
+      },
+    ],
+  })),
 });
 
 const formatDateYmd = (date) => {
@@ -175,7 +161,7 @@ const seedDemoTodos = async (userId, plan) => {
           exerciseName: exercise.name,
           exerciseIndex,
           completed: weekIndex === 0 && dayIndex < 2,
-          completedAt: weekIndex === 0 && dayIndex < 2 ? new Date() : null
+          completedAt: weekIndex === 0 && dayIndex < 2 ? new Date() : null,
         });
       });
     });
@@ -194,12 +180,14 @@ const ensureDemoAccount = async () => {
     user = await User.create({
       name: "Demo Athlete",
       email,
-      role: "user",
+      role: "customer",
+      isDemo: true,
       dietPreference: "non-veg",
-      isOnboarded: true
+      isOnboarded: true,
     });
     user = await User.findById(user._id).select("+refreshToken");
-  } else if (!user.isOnboarded) {
+  } else if (!user.isDemo) throw Error("Demo unavailable");
+  else if (!user.isOnboarded) {
     user.isOnboarded = true;
     await user.save();
   }
@@ -215,9 +203,9 @@ const ensureDemoAccount = async () => {
       goal: "bodybuilder",
       environment: "gym",
       durationWeeks: 4,
-      dietPreference: "non-veg"
+      dietPreference: "non-veg",
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, new: true, setDefaultsOnInsert: true },
   );
 
   let plan = await WorkoutPlan.findOne({ userId: user._id });
@@ -233,12 +221,13 @@ const sanitizeUser = (user) => ({
   id: user._id,
   name: user.name,
   email: user.email,
-  role: user.role || "user",
+  role: user.role,
+  isDemo: user.isDemo,
   avatar: user.avatar,
   dietPreference: user.dietPreference || "veg",
   isOnboarded: Boolean(user.isOnboarded),
   hasPassword: Boolean(user.passwordHash),
-  createdAt: user.createdAt
+  createdAt: user.createdAt,
 });
 
 const isDatabaseConnected = () => {
@@ -248,21 +237,50 @@ const isDatabaseConnected = () => {
 
 const databaseUnavailableResponse = (res) =>
   res.status(503).json({
-    message: "Service temporarily unavailable. The database is still starting up — please try again in a few seconds."
+    message:
+      "Service temporarily unavailable. The database is still starting up — please try again in a few seconds.",
   });
 
-const issueAuthTokens = async (res, user) => {
-  const accessToken = signAccessToken(user._id);
-  const refreshToken = signRefreshToken(user._id);
-
-  user.refreshToken = refreshToken;
-  await user.save();
-
-  setAuthCookies(res, accessToken, refreshToken);
-
-  return { accessToken, refreshToken };
+const issueAuthTokens = async (res, user, previous) => {
+  if (!active(user)) throw Error("Account unavailable");
+  const sid = previous ? user.sessionId : nonce();
+  const access = signAccessToken(user._id, sid),
+    refresh = signRefreshToken(user._id, sid);
+  const result = await User.updateOne(
+    { _id: user._id, ...(previous ? { refreshToken: digest(previous), sessionId: sid } : {}) },
+    { $set: { sessionId: sid, refreshToken: digest(refresh) } },
+  );
+  if (!result.modifiedCount) throw Error("Session expired");
+  setAuthCookies(res, access, refresh);
 };
-
+export const setup = async (req, res, next) => {
+  try {
+    const { token, password } = req.body;
+    if (
+      !/^[a-f0-9]{64}$/.test(String(token)) ||
+      typeof password !== "string" ||
+      password.length < 12 ||
+      Buffer.byteLength(password) > 72
+    )
+      return res.status(400).json({ message: "Use a valid invitation and a password of 12 to 72 bytes." });
+    const user = await User.findOneAndUpdate(
+      { setupHash: digest(String(token)), accountStatus: "invited", setupExpires: { $gt: new Date() } },
+      {
+        $set: {
+          accountStatus: "active",
+          joinedAt: new Date(),
+          passwordHash: await bcrypt.hash(password, 12),
+        },
+        $unset: { setupHash: 1, setupExpires: 1 },
+      },
+      { new: true },
+    );
+    if (!user) return res.status(400).json({ message: "Invitation expired or already used." });
+    res.json({ ok: true });
+  } catch (e) {
+    next(e);
+  }
+};
 export const register = async (req, res) => {
   try {
     if (!isDatabaseConnected()) {
@@ -274,7 +292,17 @@ export const register = async (req, res) => {
     const password = String(req.body?.password || "");
     const dietPreference = String(req.body?.dietPreference || "veg") === "non-veg" ? "non-veg" : "veg";
 
-    if (!name || !email || !password) {
+    if (
+      typeof req.body?.password !== "string" ||
+      typeof req.body?.email !== "string" ||
+      typeof req.body?.name !== "string" ||
+      name.length > 100 ||
+      email.length > 254 ||
+      !name ||
+      !/^\S+@\S+\.\S+$/.test(email) ||
+      !password ||
+      Buffer.byteLength(password) > 72
+    ) {
       return res.status(400).json({ message: "Name, email, and password are required." });
     }
 
@@ -295,19 +323,18 @@ export const register = async (req, res) => {
     const user = await User.create({
       name,
       email,
-      role: isAdminEmail(email) ? "admin" : "user",
+      role: "customer",
       dietPreference,
-      passwordHash
+      passwordHash,
     });
 
+    if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
     await issueAuthTokens(res, user);
-    await ensureShowcaseUserData(user);
+
     await recordActivity(user._id, "register", "Registered with email and password.");
 
     return res.status(201).json({ user: sanitizeUser(user) });
   } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error("Registration failed:", error?.message || error);
     return res.status(500).json({ message: "Registration failed." });
   }
 };
@@ -340,14 +367,13 @@ export const login = async (req, res) => {
       return res.status(401).json({ message: "Invalid credentials." });
     }
 
+    if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
     await issueAuthTokens(res, user);
-    await ensureShowcaseUserData(user);
+
     await recordActivity(user._id, "login", "Logged in with email and password.");
 
     return res.json({ user: sanitizeUser(user) });
   } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error("Login failed:", error?.message || error);
     return res.status(500).json({ message: "Login failed." });
   }
 };
@@ -363,19 +389,17 @@ export const demoLogin = async (req, res) => {
     }
 
     const user = await ensureDemoAccount();
+    if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
     await issueAuthTokens(res, user);
     await recordActivity(user._id, "demo_login", "Started demo session.");
 
     return res.json({ user: sanitizeUser(user) });
   } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error("Demo login failed:", error?.message || error);
     return res.status(500).json({ message: "Demo login failed." });
   }
 };
 
 export const me = async (req, res) => {
-  await ensureShowcaseUserData(req.user);
   return res.json({ user: sanitizeUser(req.user) });
 };
 
@@ -388,31 +412,32 @@ export const firebaseAuth = async (req, res) => {
     const email = normalizeEmail(payload.email);
     const name = String(payload.name || email.split("@")[0] || "GymForge User");
     const avatar = String(payload.picture || "");
-    const shouldBeAdmin = isAdminEmail(email);
 
     if (!firebaseUid || !email) {
       return res.status(400).json({ message: "Invalid Firebase token payload." });
     }
 
     let user = await User.findOne({
-      $or: [{ googleId: firebaseUid }, { email }]
+      $or: [{ firebaseUid }, { email }],
     }).select("+refreshToken");
 
     if (!user) {
       user = await User.create({
         name,
         email,
-        role: shouldBeAdmin ? "admin" : "user",
-        googleId: firebaseUid,
+        role: "customer",
+        firebaseUid,
         avatar,
-        dietPreference: "veg"
+        dietPreference: "veg",
       });
       user = await User.findById(user._id).select("+refreshToken");
       await recordActivity(user._id, "register", "Registered with Google.");
     } else {
       let changed = false;
-      if (!user.googleId) {
-        user.googleId = firebaseUid;
+      if (!active(user) || user.email !== email || (user.firebaseUid && user.firebaseUid !== firebaseUid))
+        return res.status(403).json({ message: "Identity unavailable" });
+      if (!user.firebaseUid) {
+        user.firebaseUid = firebaseUid;
         changed = true;
       }
       if (!user.avatar && avatar) {
@@ -423,16 +448,12 @@ export const firebaseAuth = async (req, res) => {
         user.name = name;
         changed = true;
       }
-      if (shouldBeAdmin && user.role !== "admin") {
-        user.role = "admin";
-        changed = true;
-      }
       if (changed) {
         await user.save();
       }
     }
 
-    await ensureShowcaseUserData(user);
+    if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
     await issueAuthTokens(res, user);
     await recordActivity(user._id, "login", "Logged in with Google.");
     return res.json({ user: sanitizeUser(user) });
@@ -441,57 +462,15 @@ export const firebaseAuth = async (req, res) => {
   }
 };
 
-export const adminLogin = async (req, res) => {
-  try {
-    const email = normalizeEmail(req.body?.email);
-    const password = String(req.body?.password || "");
-
-    if (!email || !password) {
-      return res.status(400).json({ message: "Email and password are required." });
-    }
-
-    if (!getAdminPassword() || getAdminEmails().size === 0) {
-      return res.status(503).json({ message: "Admin credentials are not configured on server." });
-    }
-
-    if (!isAdminEmail(email) || password !== getAdminPassword()) {
-      return res.status(401).json({ message: "Invalid admin credentials." });
-    }
-
-    let user = await User.findOne({ email }).select("+refreshToken");
-
-    if (!user) {
-      user = await User.create({
-        name: "Admin",
-        email,
-        role: "admin",
-        isOnboarded: true
-      });
-
-      user = await User.findById(user._id).select("+refreshToken");
-      await recordActivity(user._id, "register", "Admin account created from configured credentials.");
-    } else if (user.role !== "admin") {
-      user.role = "admin";
-      if (!user.isOnboarded) {
-        user.isOnboarded = true;
-      }
-      await user.save();
-    }
-
-    await issueAuthTokens(res, user);
-    await recordActivity(user._id, "admin_login", "Logged in to the admin panel.");
-    return res.json({ user: sanitizeUser(user) });
-  } catch {
-    return res.status(500).json({ message: "Admin login failed." });
-  }
-};
-
 export const logout = async (req, res) => {
   try {
     const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
 
     if (refreshToken) {
-      await User.updateOne({ refreshToken }, { $set: { refreshToken: null } });
+      await User.updateOne(
+        { refreshToken: digest(refreshToken) },
+        { $set: { refreshToken: null, sessionId: null } },
+      );
     }
 
     clearAuthCookies(res);
@@ -511,14 +490,23 @@ export const refresh = async (req, res) => {
     }
 
     const decoded = verifyRefreshToken(refreshToken);
-    const user = await User.findById(decoded.id).select("+refreshToken");
+    const user = await User.findById(decoded.id).select("+refreshToken +sessionId");
 
-    if (!user || user.refreshToken !== refreshToken) {
+    if (req.headers["x-gymforge-user"] && req.headers["x-gymforge-user"] !== decoded.id)
+      return res.sendStatus(403);
+    if (
+      !user ||
+      decoded.type !== "refresh" ||
+      !decoded.sid ||
+      decoded.sid !== user.sessionId ||
+      user.refreshToken !== digest(refreshToken)
+    ) {
       clearAuthCookies(res);
       return res.status(401).json({ message: "Invalid refresh token." });
     }
 
-    await issueAuthTokens(res, user);
+    if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
+    await issueAuthTokens(res, user, refreshToken);
 
     return res.json({ user: sanitizeUser(user) });
   } catch {
@@ -536,20 +524,24 @@ export const changePassword = async (req, res) => {
       return res.status(400).json({ message: "New password is required." });
     }
 
-    if (newPassword.length < 8) {
+    if (newPassword.length < 8 || Buffer.byteLength(newPassword) > 72) {
       return res.status(400).json({ message: "New password must be at least 8 characters." });
     }
 
-    const user = await User.findById(req.user._id).select("+passwordHash");
+    const user = await User.findById(req.user._id).select("+passwordHash +resetHash +resetExpires");
 
     if (!user) {
       return res.status(400).json({ message: "Password change is unavailable for this account." });
     }
 
     if (!user.passwordHash) {
+      user.sessionId = null;
+      user.refreshToken = null;
+      user.resetHash = undefined;
+      user.resetExpires = undefined;
       user.passwordHash = await bcrypt.hash(newPassword, 12);
       await user.save();
-
+      await issueAuthTokens(res, user);
       return res.json({ message: "Password added successfully." });
     }
 
@@ -562,9 +554,13 @@ export const changePassword = async (req, res) => {
       return res.status(401).json({ message: "Old password is incorrect." });
     }
 
+    user.sessionId = null;
+    user.refreshToken = null;
+    user.resetHash = undefined;
+    user.resetExpires = undefined;
     user.passwordHash = await bcrypt.hash(newPassword, 12);
     await user.save();
-
+    await issueAuthTokens(res, user);
     return res.json({ message: "Password updated successfully." });
   } catch {
     return res.status(500).json({ message: "Failed to update password." });
@@ -575,17 +571,16 @@ export const deleteMe = async (req, res) => {
   try {
     const userId = req.user._id;
 
-    await Promise.all([
-      TodoItem.deleteMany({ userId }),
-      WorkoutPlan.deleteMany({ userId }),
-      WallpaperConfig.deleteMany({ userId }),
-      DietLog.deleteMany({ userId }),
-      OnboardingProfile.deleteMany({ userId }),
-      User.deleteOne({ _id: userId })
-    ]);
+    if (req.user.role !== "customer") return res.sendStatus(403);
+    if (isLocalDataFallbackActive())
+      await User.updateOne(
+        { _id: userId },
+        { $set: { accountStatus: "inactive", sessionId: null, refreshToken: null } },
+      );
+    else await editAccount({ user: req.user, params: { id: userId }, body: { accountStatus: "inactive" } });
 
     clearAuthCookies(res);
-    return res.json({ message: "Account deleted." });
+    return res.json({ message: "Account deactivated." });
   } catch {
     return res.status(500).json({ message: "Failed to delete account." });
   }
@@ -599,10 +594,12 @@ export const googleCallback = async (req, res) => {
   try {
     const user = await User.findById(req.user._id).select("+refreshToken");
 
+    if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
     await issueAuthTokens(res, user);
 
     const frontendUrl = getFrontendUrl();
-    const destination = user.isOnboarded ? "/dashboard" : "/onboarding";
+    const destination =
+      user.role === "customer" && !user.isOnboarded ? "/onboarding" : "/" + user.role + "/dashboard";
 
     return res.redirect(`${frontendUrl}${destination}`);
   } catch {

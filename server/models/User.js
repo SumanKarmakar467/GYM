@@ -5,25 +5,41 @@ const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    role: { type: String, enum: ["user", "admin"], default: "user", index: true },
+    role: { type: String, enum: ["customer", "trainer", "owner"], default: "customer", index: true },
+    gymId: mongoose.Schema.Types.ObjectId,
+    assignmentRevision: Number,
+    membershipRevision: Number,
+    joinedAt: Date,
+    shareFitness: { type: Boolean, default: false },
+    dailyGoal: { type: Number, default: 8000 },
+    firebaseUid: { type: String, unique: true, sparse: true },
+    accountStatus: { type: String, enum: ["active", "invited", "inactive", "suspended"], default: "active" },
+    sessionId: { type: String, select: false },
+    setupHash: { type: String, select: false, sparse: true, unique: true },
+    setupExpires: Date,
+    isDemo: Boolean,
+    resetHash: { type: String, select: false },
+    resetExpires: { type: Date, select: false },
     passwordHash: { type: String, select: false },
     googleId: { type: String, default: null, index: true },
     avatar: { type: String, default: "" },
     dietPreference: { type: String, enum: ["veg", "non-veg"], default: "veg" },
     isOnboarded: { type: Boolean, default: false },
     refreshToken: { type: String, default: null, select: false },
-    createdAt: { type: Date, default: Date.now }
+    createdAt: { type: Date, default: Date.now },
   },
-  { versionKey: false }
+  { versionKey: false, timestamps: true },
 );
 
+userSchema.index({ gymId: 1, role: 1 });
 const User = createHybridModel(mongoose.model("User", userSchema), "users", {
-  role: "user",
+  role: "customer",
+  accountStatus: "active",
   googleId: null,
   avatar: "",
   dietPreference: "veg",
   isOnboarded: false,
-  refreshToken: null
+  refreshToken: null,
 });
 
 export default User;

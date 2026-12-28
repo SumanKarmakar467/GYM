@@ -1,7 +1,8 @@
+import { getPostAuthRoute } from "../utils/authRoute";
 import { Navigate, useLocation } from "react-router-dom";
 import useAuth from "../hooks/useAuth";
 
-const ProtectedRoute = ({ children }) => {
+const ProtectedRoute = ({ children, role = "customer" }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
 
@@ -18,16 +19,8 @@ const ProtectedRoute = ({ children }) => {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  if (location.pathname.startsWith("/admin") && user.role !== "admin") {
-    return <Navigate to="/dashboard" replace />;
-  }
-
-  const isUserRoute = user.role !== "admin";
-  const isOnboardingPath = location.pathname === "/onboarding";
-  if (isUserRoute && !user.isOnboarded && !isOnboardingPath) {
-    return <Navigate to="/onboarding" replace />;
-  }
-
+  if (user.role !== role || (role === "customer" && !user.isOnboarded && location.pathname !== "/onboarding"))
+    return <Navigate to={getPostAuthRoute(user)} replace />;
   return children;
 };
 

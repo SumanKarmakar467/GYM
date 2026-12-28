@@ -10,9 +10,13 @@
     "generate:assets": "node scripts/generate-brand-assets.mjs",
     "generate:landing-assets": "node scripts/generate-landing-assets.mjs",
     "generate-icons": "node scripts/generate-icons.mjs",
-    "generate-screenshots": "node scripts/generate-screenshots.mjs"
+    "generate-screenshots": "node scripts/generate-screenshots.mjs",
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.17.10",
     "@tanstack/react-query": "^5.68.0",
@@ -21,6 +25,7 @@
     "firebase": "^11.7.3",
     "framer-motion": "^12.38.0",
     "html2canvas": "^1.4.1",
+    "lucide-react": "^1.96.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hot-toast": "^2.6.0",
@@ -34,6 +39,8 @@
     "@vitejs/plugin-react": "^4.4.1",
     "autoprefixer": "^10.4.21",
     "canvas": "^3.2.3",
+    "lighthouse": "^12.8.2",
+    "playwright-core": "^1.66.1",
     "postcss": "^8.5.3",
     "sharp": "^0.34.5",
     "tailwindcss": "^3.4.17",

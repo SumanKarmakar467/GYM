@@ -54,8 +54,8 @@ const levelOptions = [
 
 const durationOptions = [
   { label: "1 month", weeks: 4, copy: "Fast reset" },
-  { label: "3 months", weeks: 12, copy: "Visible change" },
-  { label: "6 months", weeks: 24, copy: "Full transformation" }
+  { label: "3 months", weeks: 12, copy: "Build consistency" },
+  { label: "6 months", weeks: 24, copy: "Long-term training" }
 ];
 
 const equipmentOptions = [
@@ -519,7 +519,7 @@ const OnboardingPage = () => {
                   {step === 4 ? (
                     <div>
                       <h2 className="font-cond text-4xl font-bold uppercase tracking-wide">Choose program duration</h2>
-                      <p className="mt-2 text-sm text-mist">Short sprint or full transformation. Pick the runway.</p>
+                      <p className="mt-2 text-sm text-mist">Choose how many weeks to plan.</p>
 
                       <div className="mt-6 grid gap-4 md:grid-cols-3">
                         {durationOptions.map((option) => {

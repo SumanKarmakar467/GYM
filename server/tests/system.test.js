@@ -1,0 +1,301 @@
+import nodemailer from 'nodemailer';
+import {execFileSync} from "node:child_process";
+import test from "node:test";
+import assert from "node:assert/strict";
+import mongoose from "mongoose";
+import bcrypt from "bcrypt";
+import { MongoMemoryReplSet } from "mongodb-memory-server-core";
+import { randomUUID } from "node:crypto";
+import { add, localDate } from "../validators/input.js";
+import { term, balances } from "../services/ledger.js";
+import { migrate } from "../migrations/roles.js";
+import { isLocalDataFallbackActive } from "../utils/localModel.js";
+import User from "../models/User.js";
+import { Gym, Payment, Invoice, MembershipPlan, Attendance, WorkoutLog, AuditLog } from "../models/gym.js";
+import WorkoutPlan from "../models/WorkoutPlan.js";
+import TodoItem from "../models/TodoItem.js";
+import Profile from "../models/OnboardingProfile.js";
+Object.assign(process.env, {
+  NODE_ENV: "test",
+  JWT_SECRET: randomUUID(),
+  JWT_REFRESH_SECRET: randomUUID(),
+  FRONTEND_URL: "http://localhost:5173",
+  ANTHROPIC_API_KEY: "",
+  DB_READY_WAIT_MS: "5",
+});
+const { app } = await import("../index.js");
+test("calendar clamp, exclusive expiry and overdue", () => {
+  assert.equal(add("2024-01-31", 1, "months"), "2024-02-29");
+  assert.equal(add("2025-01-31", 1, "months"), "2025-02-28");
+  assert.equal(term({ endDate: "2025-02-28" }, "2025-02-28").status, "expired");
+  assert.equal(
+    balances([{ totalAmountPaise: 200, dueDate: "2024-01-01" }], [], "2024-01-02")[0].status,
+    "overdue",
+  );
+});
+test("production cannot use local files", () => {
+  process.env.NODE_ENV = "production";
+  process.env.ALLOW_PRODUCTION_LOCAL_DB_FALLBACK = "true";
+  assert.equal(isLocalDataFallbackActive(), false);
+  process.env.NODE_ENV = "test";
+});
+test("isolated replica set API", async (t) => {
+  const repl = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  const server = app.listen(0, "127.0.0.1");
+  t.after(async () => {
+    server.close();
+    await mongoose.disconnect();
+    await repl.stop();
+  });
+  await mongoose.connect(repl.getUri());
+  await Promise.all(Object.values(mongoose.models).map((m) => m.init()));
+  const password = randomUUID(),
+    passwordHash = await bcrypt.hash(password, 4),
+    today = localDate();
+  const account = (role, gymId) =>
+    User.create({
+      role,
+      gymId,
+      name: role,
+      email: randomUUID() + "@example.com",
+      passwordHash,
+      joinedAt: new Date(),
+    });
+  const owner = await account("owner"),
+    gym = await Gym.create({ ownerId: owner._id, name: "Test" });
+  owner.gymId = gym._id;
+  await owner.save();
+  const customer = await account("customer", gym._id),
+    coach = await account("trainer", gym._id),
+    other = await account("trainer", gym._id),
+    stranger = await account("customer", new mongoose.Types.ObjectId());
+  function agent() {
+    let cookie = "";
+    return async (path, body, status = 200, method = body ? "POST" : "GET") => {
+      const r = await fetch("http://127.0.0.1:" + server.address().port + "/api/" + path, {
+        method,
+        headers: { origin: process.env.FRONTEND_URL, cookie, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (r.headers.has("set-cookie"))
+        cookie = r.headers
+          .getSetCookie()
+          .map((c) => c.split(";")[0])
+          .join("; ");
+      const result = await r.text();
+      if (!status) return r.status;
+      assert.equal(r.status, status, path + " " + result.slice(0, 180));
+      return result ? JSON.parse(result) : null;
+    };
+  }
+  const o = agent(),
+    c = agent(),
+    a = agent(),
+    b = agent();
+  await t.test("Recovery sends a single-use link and preserves the role", async t=>{
+    const u=await account("customer",null)
+    const request=agent()
+    const env={SMTP_URL:process.env.SMTP_URL,SMTP_FROM:process.env.SMTP_FROM}
+    let message
+    t.mock.method(nodemailer,'createTransport',()=>({sendMail:async m=>{message=m}}))
+    try{
+    process.env.SMTP_URL='smtp://localhost'
+    process.env.SMTP_FROM='gym@example.org'
+    assert.equal(await request('auth/forgot-password',{email:u.email},0),202)
+    const token=message.text.split('#')[1]
+    const payload={token,password:randomUUID()}
+    assert.equal(await request('auth/reset-password',payload,0),204)
+    assert.equal(await request('auth/reset-password',payload,0),400)
+    const updated=await User.findById(u.id).select('+passwordHash')
+    assert.equal(updated.role,'customer')
+    assert.ok(await bcrypt.compare(payload.password,updated.passwordHash))
+    }finally{for(const [key,value] of Object.entries(env)){if(value==null)delete process.env[key];else process.env[key]=value}}
+  })
+  await t.test("bootstrap creates one gym and rotates a pending setup link",async()=>{
+    const email='bootstrap@example.org'
+    const run=()=>execFileSync(process.execPath,['scripts/manage.js','owner'],{encoding:'utf8',env:{...process.env,MONGO_URI:repl.getUri(),MONGO_DB_NAME:mongoose.connection.name,OWNER_BOOTSTRAP_EMAIL:email}}).trim().split('#').at(-1)
+    const first=run(),second=run()
+    assert.equal(first===second,false)
+    await agent()('auth/setup',{token:first,password},400)
+    await agent()('auth/setup',{token:second,password})
+    const boot=await User.findOne({email})
+    assert.equal(await Gym.countDocuments({ownerId:boot._id}),1)
+    assert.ok(run().includes('already exists'))
+  })
+  await t.test("login, public registration and account checks", async () => {
+    await agent()("owner/dashboard", undefined, 401);
+    assert.equal(
+      (
+        await agent()(
+          "auth/register",
+          { name: "Test", email: "self@example.org", password, role: "owner" },
+          201,
+        )
+      ).user.role,
+      "customer",
+    );
+    await c("auth/login", { email: customer.email, password: "wrong" }, 401);
+    for (const [fn, u] of [
+      [o, owner],
+      [c, customer],
+      [a, coach],
+      [b, other],
+    ]) {
+      const res = await fn("auth/login", { email: u.email, password });
+      assert.equal(res.user.role, u.role);
+      assert.ok(!res.user.passwordHash);
+    }
+    await c("auth/refresh", {});
+    await c("admin/users", undefined, 403);
+    assert.equal((await o("owner/accounts?search=customer&limit=1")).total, 1);
+    await o("owner/accounts?limit=-1", undefined, 400);
+    await o("admin/overview");
+    await o("owner/accounts?status[$ne]=inactive", undefined, 400);
+    await c("owner/dashboard", undefined, 403);
+    await c("trainer/dashboard", undefined, 403);
+    await a("todos", undefined, 403);
+    await User.updateOne({ _id: stranger._id }, { accountStatus: "suspended" });
+    await agent()("auth/login", { email: stranger.email, password }, 403);
+    await o("owner/accounts/" + stranger.id, { name: "bad" }, 404, "PATCH");
+    const invite = await o("owner/invitations", { name: "Coach", email: "new@example.org", role: "trainer" });
+    const setup = { token: invite.setupUrl.split("#")[1], password };
+    await agent()("auth/setup", setup);
+    await agent()("auth/setup", setup, 400);
+  });
+  await t.test("manual steps, weight and onboarding", async () => {
+    const row = { date: today, steps: 5000, dailyGoal: 8000 };
+    await c("customer/steps", { ...row, steps: -1 }, 400, "PUT");
+    await c("customer/steps", { ...row, steps: 1.3 }, 400, "PUT");
+    await c("customer/steps", row, 200, "PUT");
+    await c("customer/steps", row, 200, "PUT");
+    await c("customer/weights", { weightKg: 70 });
+    const data = await c("customer/dashboard");
+    assert.equal(data.steps.length, 1);
+    assert.equal(data.steps[0].steps, 5000);
+    await c("onboarding", {
+      age: 22,
+      heightCm: 175,
+      weightKg: 72,
+      gender: "male",
+      goal: "athlete",
+      environment: "gym",
+      durationWeeks: 4,
+    });
+  });
+  const path = "trainer/customers/" + customer.id;
+  await t.test("assignment, consent, plan edits, logs and revocation", async () => {
+    await a(path, undefined, 404);
+    await o("owner/assignments", { customerId: customer.id, trainerId: coach.id });
+    await a("trainer/customers/" + stranger.id, undefined, 404);
+    assert.equal((await a(path)).weights, undefined);
+    await c("customer/preferences", { shareFitness: true, fitnessObjective: "strength" }, 200, "PUT");
+    assert.equal((await a(path)).weights[0].weightKg, 70);
+    const plan = {
+      days: Array.from({ length: 7 }, (_, i) => ({
+        focus: "Strength",
+        exercises: i ? [] : [{ name: "Squat", sets: 3, reps: "8", rest: "60s" }],
+      })),
+      durationWeeks: 2,
+      planName: "Coached",
+      goal: "Strength",
+      effectiveFrom: today,
+      activate: true,
+    };
+    const saved = await a(path + "/workouts", plan);
+    await c("workout/generate", {}, 201);
+    assert.equal((await c("workout/me"))._id, saved._id);
+    assert.equal((await c("todos?date=" + today)).length, 1);
+    const todo = await TodoItem.findOne({ workoutPlanId: saved._id, date: today });
+    const unrelated = await TodoItem.create({
+      userId: stranger._id,
+      date: today,
+      weekNum: 1,
+      dayNum: 1,
+      exerciseId: "private",
+      exerciseName: "Curl",
+      exerciseIndex: 0,
+    });
+    await c("todos/" + unrelated.id, { completed: true }, 404, "PATCH");
+    await c("todos/" + todo.id, { completed: true }, 200, "PATCH");
+    await a(path + "/workouts", { ...plan, previousId: saved._id });
+    assert.equal(await WorkoutLog.countDocuments({ workoutPlanId: saved._id }), 1);
+    assert.equal(await TodoItem.countDocuments({ workoutPlanId: saved._id, completed: false }), 0);
+    await o("owner/assignments", { customerId: customer.id, trainerId: other.id });
+    await a(path, undefined, 404);
+    await b(path);
+  });
+  await t.test("renewal, snapshot, payment concurrency, reversals, attendance", async () => {
+    const plan = await o("owner/membership-plans", {
+      name: "Monthly",
+      duration: 1,
+      durationUnit: "months",
+      pricePaise: 10000,
+    });
+    const body = { customerId: customer.id, planId: plan._id, startDate: today };
+    const { membership, invoice } = await o("owner/memberships", body);
+    await MembershipPlan.updateOne({ _id: plan._id }, { pricePaise: 20000 });
+    const renewal = await o("owner/memberships", { ...body, startDate: membership.endDate });
+    assert.equal(renewal.membership.pricePaise, 20000);
+    const pay = {
+      invoiceId: invoice._id,
+      paymentMethod: "cash",
+      amountPaise: 4000,
+      idempotencyKey: randomUUID(),
+    };
+    const original = Payment.prototype.save;
+    try {
+      Payment.prototype.save = async function () {
+        throw Object.assign(Error("database offline"), { name: "MongoNetworkError" });
+      };
+      await o("owner/payments", pay, 503);
+      assert.equal((await Invoice.findById(invoice._id)).revision, 0);
+      assert.equal(await Payment.countDocuments(), 0);
+    } finally {
+      Payment.prototype.save = original;
+    }
+    const first = await o("owner/payments", pay);
+    assert.equal((await o("owner/payments", pay))._id, first._id);
+    const results = await Promise.all(
+      [1, 2].map(() => o("owner/payments", { ...pay, idempotencyKey: randomUUID(), amountPaise: 6000 }, 0)),
+    );
+    assert.deepEqual(results.sort(), [200, 409]);
+    assert.equal((await o("owner/dashboard")).metrics.collections, 10000);
+    await o("owner/payments", {
+      invoiceId: invoice._id,
+      reversalOf: first._id,
+      transactionReference: "error",
+      idempotencyKey: randomUUID(),
+    });
+    const report = await o("owner/dashboard");
+    assert.equal(report.metrics.collections, 6000);
+    assert.equal(report.metrics.outstanding, 24000);
+    assert.equal(report.memberships.find((m) => m._id === membership._id).pricePaise, 10000);
+    const revision = (await Invoice.findById(invoice._id)).revision;
+    await o("owner/payments", { ...pay, idempotencyKey: randomUUID(), amountPaise: 5000 }, 409);
+    assert.equal((await Invoice.findById(invoice._id)).revision, revision);
+    await o("owner/attendance", body);
+    await o("owner/attendance", body, 409);
+    await o("owner/attendance", { ...body, out: true });
+    assert.equal(await Attendance.countDocuments(), 1);
+  });
+  await t.test("migration is explicit and repeatable", async () => {
+    const users = mongoose.connection.collection("users");
+    await users.updateOne({ _id: customer._id }, { $set: { role: "user" } });
+    const admin = (await users.insertOne({ role: "admin", email: "old@example.org" })).insertedId;
+    assert.equal((await migrate()).unmapped.length, 1);
+    assert.equal((await users.findOne({ _id: customer._id })).role, "user");
+    const map = { [admin]: { verified: true, email: "old@example.org", gymName: "Old" } };
+    await migrate(map, true);
+    assert.equal((await migrate(map, true)).customers, 0);
+    assert.equal((await User.findById(admin)).role, "owner");
+    assert.ok(await Profile.exists({ userId: customer._id }));
+    assert.ok(await WorkoutPlan.exists({ userId: customer._id }));
+  });
+  await t.test("deactivation revokes session", async () => {
+    await o("owner/accounts/" + customer.id, { accountStatus: "inactive" }, 200, "PATCH");
+    await c("customer/dashboard", undefined, 401);
+    assert.ok(await AuditLog.exists({ recordId: customer._id, action: "account.inactive" }));
+  });
+  await mongoose.disconnect();
+  await o("owner/dashboard", undefined, 503);
+});

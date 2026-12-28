@@ -5,17 +5,10 @@ import mongoose from "mongoose";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const dataDir = path.resolve(__dirname, "../.local-db");
+const dataDir = path.resolve(__dirname, "../.dev-db");
 
 const shouldUseLocal = () => {
-  // Production fallback is an explicit emergency mode. Render's filesystem is
-  // ephemeral unless a persistent disk is attached, so MongoDB should remain the
-  // primary production database.
-  if (process.env.DISABLE_LOCAL_DB_FALLBACK === "true") return false;
-  if (process.env.NODE_ENV === "production" && process.env.ALLOW_PRODUCTION_LOCAL_DB_FALLBACK === "false") {
-    return false;
-  }
-  return mongoose.connection.readyState !== 1;
+return process.env.NODE_ENV==="development" && !process.env.MONGO_URI && process.env.DISABLE_LOCAL_DB_FALLBACK==="false" && mongoose.connection.readyState===0;
 };
 
 const ensureDataDir = () => {

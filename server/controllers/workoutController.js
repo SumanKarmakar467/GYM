@@ -1,3 +1,8 @@
+import { tx } from "../services/ledger.js";
+import { currentPlan, seed } from "../services/coaching.js";
+import { localDate } from "../validators/input.js";
+import { Gym } from "../models/gym.js";
+import { isLocalDataFallbackActive } from "../utils/localModel.js";
 import OnboardingProfile from "../models/OnboardingProfile.js";
 import TodoItem from "../models/TodoItem.js";
 import WorkoutPlan from "../models/WorkoutPlan.js";
@@ -14,38 +19,38 @@ const legacyGoalMap = {
   calisthenics: "Build Muscle",
   powerlifter: "Build Muscle",
   crossfit: "Improve Endurance",
-  athlete: "Burn Fat"
+  athlete: "Burn Fat",
 };
 
 const legacyEquipmentMap = {
   gym: "Full Gym",
-  home: "Home Gym"
+  home: "Home Gym",
 };
 
 const goalToLegacy = {
   "Build Muscle": "bodybuilder",
   "Burn Fat": "athlete",
-  "Improve Endurance": "crossfit"
+  "Improve Endurance": "crossfit",
 };
 
 const equipmentToLegacyEnvironment = {
   "Full Gym": "gym",
   "Home Gym": "home",
-  "Bodyweight Only": "home"
+  "Bodyweight Only": "home",
 };
 
 const weeksToDurationLabel = {
   1: "1 week",
   4: "1 month",
   12: "3 months",
-  24: "6 months"
+  24: "6 months",
 };
 
 const durationLabelToWeeks = {
   "1 week": 1,
   "1 month": 4,
   "3 months": 12,
-  "6 months": 24
+  "6 months": 24,
 };
 
 const extractWorkoutPreferences = (body = {}, legacyProfile = null) => {
@@ -59,7 +64,7 @@ const extractWorkoutPreferences = (body = {}, legacyProfile = null) => {
       goal: bodyGoal,
       level: bodyLevel,
       duration: bodyDuration,
-      equipment: bodyEquipment
+      equipment: bodyEquipment,
     };
   }
 
@@ -71,7 +76,7 @@ const extractWorkoutPreferences = (body = {}, legacyProfile = null) => {
     goal: legacyGoalMap[legacyProfile.goal] || "Build Muscle",
     level: "Intermediate",
     duration: weeksToDurationLabel[Number(legacyProfile.durationWeeks)] || "1 month",
-    equipment: legacyEquipmentMap[legacyProfile.environment] || "Home Gym"
+    equipment: legacyEquipmentMap[legacyProfile.environment] || "Home Gym",
   };
 };
 
@@ -103,7 +108,8 @@ const validateWorkoutPreferences = (preferences = null) => {
 };
 
 const buildGenerationProfile = (preferences, legacyProfile = null) => {
-  const durationWeeks = durationLabelToWeeks[preferences.duration] || Number(legacyProfile?.durationWeeks) || 4;
+  const durationWeeks =
+    durationLabelToWeeks[preferences.duration] || Number(legacyProfile?.durationWeeks) || 4;
   const legacyGoal = goalToLegacy[preferences.goal] || "bodybuilder";
   const legacyEnvironment = equipmentToLegacyEnvironment[preferences.equipment] || "home";
 
@@ -118,7 +124,7 @@ const buildGenerationProfile = (preferences, legacyProfile = null) => {
     level: preferences.level,
     duration: preferences.duration,
     equipment: preferences.equipment,
-    publicGoal: preferences.goal
+    publicGoal: preferences.goal,
   };
 };
 
@@ -158,7 +164,7 @@ const seedTodosFromPlan = async (userId, plan) => {
           exerciseName: exercise.name,
           exerciseIndex: exerciseIndex,
           completed: false,
-          completedAt: null
+          completedAt: null,
         });
       });
     });
@@ -169,7 +175,7 @@ const seedTodosFromPlan = async (userId, plan) => {
   }
 };
 
-export const generatePlan = async (req, res) => {
+export const generatePlan = async (req, res, next) => {
   try {
     const legacyProfile = await OnboardingProfile.findOne({ userId: req.user._id });
     const preferences = extractWorkoutPreferences(req.body, legacyProfile);
@@ -178,18 +184,20 @@ export const generatePlan = async (req, res) => {
     if (validationErrors.length > 0) {
       return res.status(400).json({
         message: "Invalid workout preferences.",
-        errors: validationErrors
+        errors: validationErrors,
       });
     }
 
     const profile = buildGenerationProfile(preferences, legacyProfile);
     const generated = await generateWorkoutPlan(profile);
 
-    await WorkoutPlan.deleteMany({ userId: req.user._id });
-    await TodoItem.deleteMany({ userId: req.user._id });
+    const gym = req.user.gymId && (await Gym.findById(req.user.gymId));
 
-    const savedPlan = await WorkoutPlan.create({
+    const payload = {
       userId: req.user._id,
+      effectiveFrom: localDate(gym?.timezone),
+      createdBy: req.user._id,
+      source: "ai",
       planName: generated.planName,
       goal: preferences.goal,
       level: preferences.level,
@@ -199,32 +207,54 @@ export const generatePlan = async (req, res) => {
       environment: profile.environment,
       durationWeeks: profile.durationWeeks,
       generatedAt: new Date(),
-      weeks: generated.weeks
-    });
+      weeks: generated.weeks,
+    };
 
-    await seedTodosFromPlan(req.user._id, savedPlan);
+    let savedPlan;
+    if (isLocalDataFallbackActive()) {
+      savedPlan = await WorkoutPlan.create(payload);
+      await seedTodosFromPlan(req.user._id, savedPlan);
+    } else
+      savedPlan = await tx(async (session) => {
+        const userId = req.user._id;
+        const scope = { userId, source: { $ne: "trainer" }, status: { $nin: ["archived", "draft"] } };
+        const old = await WorkoutPlan.distinct("_id", scope).session(session);
+        await WorkoutPlan.updateMany(scope, { status: "archived" }, { session });
+        await TodoItem.deleteMany(
+          { userId, completed: false, date: { $gte: payload.effectiveFrom }, workoutPlanId: { $in: old } },
+          { session },
+        );
+        const created = await new WorkoutPlan(payload).save({ session });
+        await seed(userId, created, session);
+        return created;
+      });
 
     if (!req.user.isOnboarded) {
       req.user.isOnboarded = true;
       await req.user.save();
     }
 
-    await recordActivity(req.user._id, "plan_generated", `Generated ${preferences.duration} ${preferences.goal} plan.`, {
-      goal: preferences.goal,
-      level: preferences.level,
-      duration: preferences.duration,
-      equipment: preferences.equipment
-    });
+    await recordActivity(
+      req.user._id,
+      "plan_generated",
+      `Generated ${preferences.duration} ${preferences.goal} plan.`,
+      {
+        goal: preferences.goal,
+        level: preferences.level,
+        duration: preferences.duration,
+        equipment: preferences.equipment,
+      },
+    );
 
     return res.status(201).json(savedPlan);
-  } catch {
-    return res.status(500).json({ message: "Failed to generate workout plan." });
+  } catch (e) {
+    return next(e);
   }
 };
 
 export const getMyPlan = async (req, res) => {
   try {
-    const plan = await WorkoutPlan.findOne({ userId: req.user._id }).sort({ createdAt: -1 });
+    const plan = await currentPlan(req.user);
 
     if (!plan) {
       return res.json(null);
@@ -238,8 +268,13 @@ export const getMyPlan = async (req, res) => {
 
 export const deleteMyPlan = async (req, res) => {
   try {
-    await WorkoutPlan.deleteMany({ userId: req.user._id });
-    await TodoItem.deleteMany({ userId: req.user._id });
+    const plan = await currentPlan(req.user);
+    if (plan?.source === "trainer") return res.sendStatus(403);
+    if (plan) {
+      plan.status = "archived";
+      await plan.save();
+      await TodoItem.deleteMany({ userId: req.user._id, workoutPlanId: plan._id, completed: false });
+    }
     await recordActivity(req.user._id, "plan_deleted", "Deleted workout plan and linked todos.");
 
     return res.json({ message: "Workout plan deleted." });

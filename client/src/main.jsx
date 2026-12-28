@@ -8,6 +8,7 @@ import { AuthProvider } from "./context/AuthContext";
 import "./styles/index.css";
 import "./styles/animations.css";
 import "./styles/components.css";
+import "./styles/tokens.css";
 
 if (import.meta.env.DEV && "serviceWorker" in navigator) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {

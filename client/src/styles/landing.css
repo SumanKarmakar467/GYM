@@ -1,0 +1,507 @@
+.obsidian {
+  --gutter: clamp(24px, 6.4vw, 116px);
+  overflow: clip;
+}
+.obsidian .wrap {
+  width: min(100% - 2 * var(--gutter), 1520px);
+  margin-inline: auto;
+}
+.forge-nav,
+.forge-nav > div,
+.forge-nav nav,
+.hero-links,
+.hero-bottom,
+.hero-bottom a,
+.equipment-label,
+.obsidian footer,
+.forge-end {
+  display: flex;
+  align-items: center;
+}
+.forge-nav {
+  height: 88px;
+  justify-content: space-between;
+  position: relative;
+  z-index: 5;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 14px;
+  font-weight: 650;
+}
+.forge-nav nav {
+  gap: clamp(18px, 2.4vw, 48px);
+  color: color-mix(in srgb, var(--text-primary) 80%, transparent);
+}
+.forge-nav > div {
+  gap: 26px;
+}
+.forge-nav .copper-btn {
+  min-height: 42px;
+  padding-inline: 18px;
+  gap: 12px;
+}
+.forge-nav nav a:hover,
+.nav-login:hover,
+.hero-bottom a:hover,
+.obsidian footer a:hover {
+  color: var(--brand-secondary);
+}
+.menu-key {
+  display: none;
+}
+.forge-hero {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  min-height: min(1050px, calc(100svh - 88px));
+}
+.forge-hero .field-home {
+  position: absolute;
+  inset: -88px auto 0 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+}
+.hero-main {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: clamp(64px, 9vh, 150px) 0;
+}
+.hero-copy {
+  z-index: 1;
+  position: relative;
+  pointer-events: none;
+}
+.hero-links a {
+  pointer-events: auto;
+}
+.hero-copy h1 {
+  font: 700 clamp(74px, 7.96vw, 139px)/0.93 var(--display);
+  letter-spacing: -0.073em;
+  margin: 32px 0 26px;
+}
+.hero-copy em {
+  font-style: normal;
+  color: var(--brand-primary);
+}
+.hero-copy p {
+  font-size: clamp(16px, 1.36vw, 23px);
+  color: color-mix(in srgb, var(--text-primary) 76%, transparent);
+  letter-spacing: -0.018em;
+}
+.hero-links {
+  gap: 14px;
+  margin-top: 35px;
+}
+.hero-links a {
+  min-height: 54px;
+  padding-inline: 25px;
+}
+.hero-links .line-btn {
+  gap: 11px;
+  background: transparent;
+  border-color: color-mix(in srgb, var(--text-secondary) 42%, transparent);
+}
+.hero-links .line-btn:hover {
+  border-color: var(--brand-secondary);
+}
+.hero-product {
+  position: absolute;
+  width: 64%;
+  aspect-ratio: 1.15;
+  right: -7.8%;
+  top: 50%;
+  transform: translateY(-50%);
+  max-height: 115%;
+}
+.hero-product .forge-object {
+  height: 100%;
+}
+.equipment-label,
+.hero-bottom {
+  font: 500 11px/1.4 var(--numbers);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+.equipment-label {
+  position: absolute;
+  bottom: 2%;
+  right: 13%;
+  gap: 12px;
+}
+.equipment-label span,
+.hero-bottom svg {
+  color: var(--brand-secondary);
+}
+.equipment-label i {
+  width: 34px;
+  height: 1px;
+  background: var(--border-subtle);
+}
+.hero-bottom {
+  height: 84px;
+  gap: 30px;
+}
+.hero-bottom a {
+  gap: 12px;
+}
+.ticks {
+  flex: 1;
+  height: 9px;
+  background: repeating-linear-gradient(90deg, var(--border-subtle) 0 1px, transparent 1px 10px);
+}
+.hero-bottom button {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-subtle);
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.forge-section,
+.forge-end {
+  padding: clamp(65px, 8vw, 148px) 0;
+  border-top: 1px solid var(--border-subtle);
+}
+.obsidian h2 {
+  font: 650 clamp(38px, 4.75vw, 83px)/1.04 var(--display);
+  letter-spacing: -0.065em;
+  margin: 22px 0;
+}
+.obsidian h3 {
+  font: 600 clamp(24px, 2.4vw, 43px)/1.12 var(--display);
+}
+.forge-section p {
+  color: var(--text-secondary);
+  font-size: clamp(15px, 1.28vw, 20px);
+  line-height: 1.75;
+  max-width: 52ch;
+  margin: 16px 0 25px;
+}
+.forge-section a,
+.role-selector li {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--brand-secondary);
+  font-weight: 650;
+}
+.role-selector,
+.tracking,
+.membership,
+.movement {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9%;
+  align-items: center;
+}
+.role-selector {
+  margin-top: 56px;
+  grid-template-columns: 36% 1fr;
+}
+.role-selector button {
+  padding: 23px 0;
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  border-bottom: 1px solid var(--border-subtle);
+  width: 100%;
+  font: 600 23px var(--display);
+  color: var(--text-secondary);
+}
+.role-selector button svg:last-child {
+  margin-left: auto;
+}
+.role-selector button[aria-pressed="true"] {
+  color: var(--brand-primary);
+  border-color: currentColor;
+}
+.role-selector ul,
+.movement-options {
+  display: flex;
+  gap: 12px 23px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.track-list > div {
+  display: flex;
+  gap: 28px;
+  align-items: center;
+  padding: 25px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.track-list svg {
+  color: var(--brand-primary);
+  width: 30px;
+  height: 30px;
+}
+.track-list p {
+  margin: 5px 0 0;
+}
+.membership img {
+  width: 100%;
+  max-height: 400px;
+  object-fit: contain;
+}
+.forge-end {
+  justify-content: space-between;
+}
+.obsidian footer {
+  border-top: 1px solid var(--border-subtle);
+  gap: 30px;
+  padding: 38px 0;
+  font-size: 14px;
+}
+.obsidian footer .forge-brand {
+  margin-right: auto;
+}
+@media (max-width: 1000px) {
+  .forge-nav nav {
+    display: none;
+  }
+  .menu-key {
+    display: block;
+  }
+  .forge-nav nav.expanded {
+    display: grid;
+    position: absolute;
+    top: 100%;
+    inset-inline: 0;
+    background: var(--bg-secondary);
+    padding: 22px;
+    border: 1px solid var(--border-subtle);
+  }
+  .hero-copy h1 {
+    font-size: 8.1vw;
+  }
+  .equipment-label {
+    bottom: 1%;
+  }
+}
+@media (max-width: 760px) {
+  .forge-hero .field-home {
+    top: -72px;
+  }
+  .forge-nav {
+    height: 72px;
+  }
+  .forge-nav > div {
+    gap: 16px;
+  }
+  .forge-nav .copper-btn {
+    display: none;
+  }
+  .forge-hero {
+    min-height: calc(100svh - 72px);
+  }
+  .hero-main {
+    display: grid;
+    padding: 50px 0 0;
+  }
+  .hero-copy h1 {
+    font-size: min(15.7vw, 91px);
+    margin: 19px 0;
+  }
+  .hero-copy p {
+    font-size: clamp(14px, 3.7vw, 18px);
+  }
+  .hero-links {
+    margin-top: 23px;
+    gap: 10px;
+  }
+  .hero-links a {
+    padding: 0 15px;
+    min-height: 47px;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .hero-product {
+    position: relative;
+    width: 112%;
+    margin: -4% -6% -2%;
+    right: auto;
+    top: auto;
+    transform: none;
+    max-height: none;
+    aspect-ratio: 1.3;
+  }
+  .hero-bottom {
+    height: 62px;
+    font-size: 10px;
+    gap: 15px;
+  }
+  .equipment-label {
+    display: none;
+  }
+  .role-selector,
+  .tracking,
+  .membership,
+  .movement {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+  .role-selector {
+    margin-top: 20px;
+  }
+  .role-selector button {
+    font-size: 19px;
+    padding: 16px 0;
+  }
+  .forge-end,
+  .obsidian footer {
+    flex-wrap: wrap;
+    gap: 15px;
+  }
+  .obsidian footer .forge-brand {
+    width: 100%;
+  }
+  .obsidian .kicker {
+    font-size: 10px;
+  }
+  .movement > div:first-child {
+    order: 2;
+  }
+}
+@media (max-width: 375px) {
+  .hero-links a {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+  .obsidian .wrap {
+    width: calc(100% - 36px);
+  }
+}
+@media (max-width: 380px) {
+  .hero-links a {
+    padding-inline: 10px;
+  }
+  .forge-nav > div {
+    gap: 10px;
+  }
+  .forge-nav .forge-brand {
+    font-size: 20px;
+  }
+  .hero-copy .kicker {
+    font-size: 9px;
+  }
+  .hero-links {
+    gap: 6px;
+  }
+}
+
+.obsidian {
+  background: linear-gradient(90deg, #05060899, transparent 65%);
+}
+.forge-nav {
+  position: relative;
+  z-index: 3;
+}
+.forge-nav nav a,
+.hero-bottom,
+.equipment-label {
+  color: #eee4d4;
+}
+.hero-copy p,
+.forge-section p {
+  color: #ddd9d2;
+}
+.hero-links .line-btn {
+  background: #090a0cbf;
+}
+.obsidian .forge-section {
+  min-height: 95svh;
+  align-content: center;
+  position: relative;
+  isolation: isolate;
+}
+.forge-section:before {
+  content: "";
+  position: absolute;
+  inset: 0 -12vw;
+  z-index: -1;
+  background: linear-gradient(180deg, transparent, #05060899 23%, #050608ae 75%, transparent);
+  pointer-events: none;
+}
+.forge-end {
+  min-height: 76svh;
+  text-shadow: 0 3px 25px #000;
+}
+.forge-end a {
+  text-shadow: none;
+}
+.exhibit {
+  width: 100%;
+  aspect-ratio: 1.48;
+  position: relative;
+  pointer-events: none;
+}
+.exhibit img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mask-image: radial-gradient(ellipse, #000 45%, transparent 73%);
+}
+.exhibit.rings {
+  width: min(100%, 410px);
+  justify-self: center;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 0 13px #b8733344);
+}
+.orbit-still,
+.orbit-still:after,
+.orbit-still:before {
+  border: 3px solid #ffdb86;
+  box-shadow:
+    0 0 17px #ed8e1a,
+    inset 0 0 15px #d47d19;
+  border-radius: 50%;
+  position: absolute;
+  inset: 10%;
+}
+.orbit-still:after,
+.orbit-still:before {
+  content: "";
+}
+.orbit-still:after {
+  inset: 20%;
+}
+.obsidian .network {
+  background: radial-gradient(ellipse, #000d, transparent 74%);
+}
+@media (max-width: 820px) {
+  .hero-copy h1 {
+    font-size: min(15vw, 91px);
+  }
+  .hero-copy p {
+    color: #fff;
+  }
+  .obsidian .forge-section {
+    min-height: auto;
+  }
+  .hero-product {
+    width: 100%;
+    margin: auto;
+  }
+  .forge-end {
+    align-content: center;
+  }
+  .forge-section:before {
+    background: #05060899;
+  }
+}
+
+@media (max-width: 760px) {
+  .hero-copy {
+    text-shadow: 0 2px 14px #050608;
+  }
+  .hero-copy:before {
+    content: "";
+    position: absolute;
+    inset: -15% -10%;
+    background: radial-gradient(ellipse at 40% 60%, #050608c9, transparent 72%);
+    z-index: -1;
+  }
+  .hero-links {
+    text-shadow: none;
+  }
+}

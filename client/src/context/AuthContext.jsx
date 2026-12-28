@@ -1,16 +1,25 @@
-import { createContext, useEffect, useMemo, useState } from "react";
-import {
-  signInWithPopup,
-  signOut,
-  updateProfile
-} from "firebase/auth";
+import { useQueryClient } from "@tanstack/react-query";
+import { createContext, useRef, useEffect, useMemo, useState } from "react";
 import api, { registerUnauthorizedHandler } from "../api/api";
-import { auth, googleProvider } from "../lib/firebase";
+const firebase = () => import("../lib/firebase");
 
 export const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [user, updateUser] = useState(null);
+  const queryClient = useQueryClient();
+  const setUser = (next) => {
+    if (typeof next === "function") return updateUser(next);
+    if (next?.id) api.defaults.headers.common["X-GymForge-User"] = next.id;
+    else delete api.defaults.headers.common["X-GymForge-User"];
+    if (!next || user?.id !== next?.id) {
+      queryClient.clear();
+      if (window.caches)
+        for (const key of ["auth-cache", "workout-cache", "todos-cache"]) caches.delete(key).catch(() => {});
+    }
+    updateUser(next);
+  };
   const [loading, setLoading] = useState(true);
 
   const refreshUser = async () => {
@@ -23,28 +32,34 @@ export const AuthProvider = ({ children }) => {
     const idToken = await firebaseUser.getIdToken();
     const { data } = await api.post("/auth/firebase", { idToken });
     setUser(data.user);
+    broadcast();
     return data.user;
   };
 
   const register = async ({ name, email, password, dietPreference }) => {
     const { data } = await api.post("/auth/register", { name, email, password, dietPreference });
     setUser(data.user);
+    broadcast();
     return data.user;
   };
 
   const login = async ({ email, password }) => {
     const { data } = await api.post("/auth/login", { email, password });
     setUser(data.user);
+    broadcast();
     return data.user;
   };
 
   const loginDemo = async () => {
     const { data } = await api.post("/auth/demo");
     setUser(data.user);
+    broadcast();
     return data.user;
   };
 
   const loginWithGoogle = async () => {
+    const { auth, googleProvider, signInWithPopup, updateProfile } = await firebase();
+    if (!auth) throw Error("Google sign-in is not configured");
     const credential = await signInWithPopup(auth, googleProvider);
     if (credential.user?.displayName) {
       try {
@@ -56,12 +71,21 @@ export const AuthProvider = ({ children }) => {
     return exchangeFirebaseSession(credential.user);
   };
 
-  const loginAsAdmin = async ({ email, password }) => {
-    const { data } = await api.post("/auth/admin-login", { email, password });
-    setUser(data.user);
-    return data.user;
-  };
-
+  const channel = useRef(null);
+  const broadcast = () => channel.current?.postMessage("session changed");
+  useEffect(() => {
+    if (!window.BroadcastChannel) return;
+    const bus = new BroadcastChannel("gymforge-auth");
+    channel.current = bus;
+    bus.onmessage = () => {
+      queryClient.clear();
+      window.location.replace("/login");
+    };
+    return () => {
+      channel.current = null;
+      bus.close();
+    };
+  }, [queryClient]);
   const logout = async () => {
     try {
       await api.post("/auth/logout");
@@ -70,11 +94,13 @@ export const AuthProvider = ({ children }) => {
     }
 
     try {
-      await signOut(auth);
+      const { auth, signOut } = await firebase();
+      if (auth) await signOut(auth);
     } catch {
       // Firebase may already be signed out; server cookies are the primary session.
     } finally {
       localStorage.removeItem("token");
+      broadcast();
       setUser(null);
     }
   };
@@ -82,7 +108,8 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     registerUnauthorizedHandler(async () => {
       try {
-        await signOut(auth);
+        const { auth, signOut } = await firebase();
+        if (auth) await signOut(auth);
       } catch {
         // Ignore because server-side session handling is primary.
       }
@@ -96,7 +123,14 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     let active = true;
-    const publicPaths = new Set(["/", "/login", "/register"]);
+    const publicPaths = new Set([
+      "/",
+      "/login",
+      "/register",
+      "/setup",
+      "/forgot-password",
+      "/reset-password",
+    ]);
 
     const bootstrap = async () => {
       if (publicPaths.has(window.location.pathname)) {
@@ -107,22 +141,17 @@ export const AuthProvider = ({ children }) => {
 
       try {
         await refreshUser();
-      } catch {
+      } catch (err) {
+        if (err.response?.status === 503 || !err.response) {
+          setUnavailable(true);
+          return;
+        }
         try {
           await api.post("/auth/refresh", null, { skipAuthRedirect: true });
           await refreshUser();
-        } catch {
-          const firebaseUser = auth.currentUser;
-
-          if (firebaseUser) {
-            try {
-              await exchangeFirebaseSession(firebaseUser);
-            } catch {
-              setUser(null);
-            }
-          } else {
-            setUser(null);
-          }
+        } catch (err) {
+          if (err.response?.status === 503 || !err.response) setUnavailable(true);
+          setUser(null);
         }
       } finally {
         if (active) {
@@ -139,9 +168,15 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, register, login, loginDemo, loginAsAdmin, loginWithGoogle, logout, refreshUser, setUser }),
-    [user, loading]
+    () => ({ user, loading, register, login, loginDemo, loginWithGoogle, logout, refreshUser, setUser }),
+    [user, loading],
   );
 
+  if (unavailable)
+    return (
+      <main className="p-10" role="alert">
+        Database unavailable. <button onClick={() => window.location.reload()}>Retry</button>
+      </main>
+    );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

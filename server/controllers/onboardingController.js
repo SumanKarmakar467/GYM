@@ -1,3 +1,6 @@
+import {WeightLog} from "../models/gym.js";
+import {tx} from "../services/ledger.js";
+import {isLocalDataFallbackActive} from "../utils/localModel.js";
 import OnboardingProfile from "../models/OnboardingProfile.js";
 import { recordActivity } from "../services/activityService.js";
 
@@ -68,20 +71,19 @@ export const saveOnboardingProfile = async (req, res) => {
       });
     }
 
-    const profile = await OnboardingProfile.findOneAndUpdate(
-      { userId: req.user._id },
-      {
-        userId: req.user._id,
-        ...payload
-      },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
-    );
-
-    if (!req.user.isOnboarded) {
-      req.user.isOnboarded = true;
+    const userId=req.user._id;
+    async function persist(session){
+      const prior=await OnboardingProfile.findOne({userId})
+      const startingWeightKg=prior?.startingWeightKg??prior?.weightKg??payload.weightKg
+      const profile=await OnboardingProfile.findOneAndUpdate({userId},{userId,startingWeightKg,...payload},{upsert:true,new:true,setDefaultsOnInsert:true,session})
+      if(session&&prior&&prior.weightKg!==payload.weightKg){
+        await new WeightLog({customerId:userId,recordedBy:userId,weightKg:payload.weightKg,notes:"Onboarding update"}).save({session})
+      }
+      req.user.isOnboarded=true;req.user.dietPreference=payload.dietPreference
+      await req.user.save({session})
+      return profile
     }
-    req.user.dietPreference = payload.dietPreference;
-    await req.user.save();
+    const profile=isLocalDataFallbackActive()?await persist():await tx(persist)
 
     await recordActivity(req.user._id, "onboarding_saved", "Saved onboarding profile.", {
       goal: payload.goal,

@@ -4,6 +4,15 @@ import { createHybridModel } from "../utils/localModel.js";
 const onboardingProfileSchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, unique: true },
+    startingWeightKg: { type: Number, min: 20,max:500 },
+    targetWeightKg: { type: Number, min: 20, max: 500 },
+    fitnessObjective: {
+      type: String,
+      enum: ["fat_loss", "muscle_gain", "weight_gain", "strength", "endurance", "general_fitness"],
+    },
+    targetPhysiqueDescription: String,
+    experienceLevel: String,
+    preferences: String,
     age: { type: Number, required: true, min: 13, max: 100 },
     weightKg: { type: Number, required: true, min: 20, max: 500 },
     heightCm: { type: Number, required: true, min: 120, max: 260 },
@@ -11,15 +20,18 @@ const onboardingProfileSchema = new mongoose.Schema(
     goal: {
       type: String,
       enum: ["bodybuilder", "calisthenics", "powerlifter", "crossfit", "athlete"],
-      required: true
+      required: true,
     },
     environment: { type: String, enum: ["gym", "home"], required: true },
     durationWeeks: { type: Number, enum: [4, 8, 12, 24], required: true },
-    dietPreference: { type: String, enum: ["veg", "non-veg"], default: "veg" }
+    dietPreference: { type: String, enum: ["veg", "non-veg"], default: "veg" },
   },
-  { timestamps: true, versionKey: false }
+  { timestamps: true, versionKey: false },
 );
 
-const OnboardingProfile = createHybridModel(mongoose.model("OnboardingProfile", onboardingProfileSchema), "onboarding-profiles");
+const OnboardingProfile = createHybridModel(
+  mongoose.model("OnboardingProfile", onboardingProfileSchema),
+  "onboarding-profiles",
+);
 
 export default OnboardingProfile;

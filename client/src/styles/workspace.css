@@ -1,0 +1,340 @@
+.gf {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  font:
+    16px/1.5 var(--body);
+  overflow-wrap: anywhere;
+}
+.gf-shell {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+}
+.gf-toggle .gf-shell {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+.gf-side,
+.gf-bottom,
+.gf-head {
+  background: var(--bg-secondary);
+  border-color: var(--border-subtle);
+  z-index: 20;
+}
+.gf-head {
+  height: 78px;
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.gf-head div {
+  flex: 1;
+}
+.gf-head span {
+  max-width: 30%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gf-head h1,
+.gf-stat strong {
+  font:
+    32px/1.05 var(--body);
+  letter-spacing: 0.02em;
+}
+.gf small,
+.gf-content th {
+  font:
+    600 13px var(--body);
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.gf-head small,
+.gf-content a {
+  color: var(--brand-secondary);
+}
+.gf-side {
+  position: sticky;
+  top: 0;
+  max-height: 100dvh;
+  overflow: auto;
+  padding: 14px 8px;
+  min-height: calc(100dvh - 78px);
+}
+.gf nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  text-transform: capitalize;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-left: 3px solid transparent;
+}
+.gf nav a.active,
+.gf nav a:hover {
+  color: var(--brand-primary);
+  border-color: var(--brand-primary);
+  background: #241b18;
+}
+.gf-toggle .gf-side span,
+.gf-bottom {
+  display: none;
+}
+.gf-body {
+  min-width: 0;
+  padding: 24px 3vw 80px;
+}
+.gf-body .min-h-screen {
+  min-height: auto;
+}
+.gf-content {
+  display: grid;
+  gap: 18px;
+  max-width: 1280px;
+  margin: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.gf-panel,
+.gf-stat {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 20px;
+  min-width: 0;
+}
+.gf-panel h2,
+.gf-content h3 {
+  font:
+    600 23px var(--body);
+  margin-bottom: 14px;
+  text-transform: capitalize;
+}
+.gf-stats,
+.gf-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 12px;
+}
+.gf-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
+}
+.gf-stat strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 28px;
+}
+.gf-controls,
+.gf-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 10px 0;
+}
+.gf-content label {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 155px;
+  min-width: 0;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-transform: capitalize;
+}
+.gf-content :is(input, select, textarea),
+.gf-content button,
+.gf-head button {
+  background: var(--surface-primary);
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--text-primary);
+  color-scheme: dark;
+}
+.gf-content input[type="checkbox"] {
+  width: 22px;
+  accent-color: var(--brand-primary);
+}
+.gf-content .gf-search {
+  display: flex;
+  align-items: center;
+  max-width: 320px;
+}
+.gf-content button.gf-primary,
+.gf-content button:hover {
+  background: var(--brand-primary);
+  color: var(--bg-primary);
+  border-color: var(--brand-primary);
+  font-weight: 700;
+}
+.gf button:disabled {
+  opacity: 0.55;
+}
+.gf :focus-visible {
+  outline: 3px solid var(--warning);
+  outline-offset: 2px;
+}
+.gf-scroll {
+  overflow: auto;
+}
+.gf-content table {
+  width: 100%;
+  text-align: left;
+}
+.gf-content :is(td, th) {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+.gf-content th button {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-transform: uppercase;
+}
+.gf-status,
+.gf-empty {
+  color: var(--warning);
+}
+.gf-status:is(.active, .paid, .recorded) {
+  color: var(--success);
+}
+.gf-status:is(.overdue, .inactive, .expired, .reversal) {
+  color: var(--danger);
+}
+.gf-empty {
+  color: var(--text-secondary);
+}
+.gf-content details {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.gf-content summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.gf-content li {
+  padding: 8px 0;
+}
+@media (max-width: 760px) {
+  .gf .gf-shell {
+    display: block;
+  }
+  .gf-head {
+    padding: 10px;
+    gap: 10px;
+  }
+  .gf-head span,
+  .gf-side {
+    display: none;
+  }
+  .gf-toggle .gf-side {
+    display: block;
+    position: fixed;
+    top: 78px;
+    left: 0;
+    bottom: 64px;
+    min-height: 0;
+    width: 245px;
+    box-shadow: 0 20px 40px #000b;
+  }
+  .gf-toggle .gf-side span {
+    display: block;
+  }
+  .gf-bottom {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-around;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .gf .gf-bottom a {
+    font-size: 12px;
+    gap: 4px;
+    flex-direction: column;
+    padding: 10px 4px;
+    border-left: 0;
+    border-top: 2px solid transparent;
+  }
+  .gf-body {
+    padding: 16px 12px 110px;
+  }
+  .gf-panel,
+  .gf-stat {
+    padding: 14px;
+  }
+  .gf-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gf-head h1 {
+    font-size: 25px;
+  }
+}
+@media print {
+  .gf nav,
+  .gf-head,
+  .gf-controls,
+  .gf-content button,
+  .gf-search,
+  .no-print {
+    display: none !important;
+  }
+  .gf-content th button {
+    display: block !important;
+    color: black;
+  }
+  .gf .gf-shell {
+    display: block;
+  }
+  .gf,
+  .gf-panel,
+  .gf-content * {
+    background: white !important;
+    color: black !important;
+  }
+  .gf-scroll {
+    overflow: visible;
+  }
+  .gf-content td {
+    white-space: normal;
+    font-size: 10pt;
+  }
+  .gf-body {
+    padding: 0;
+  }
+}
+.gf-head h1 {
+  text-transform: capitalize;
+}
+.gf-side a svg {
+  flex-shrink: 0;
+}
+.gf-side {
+  scrollbar-width: thin;
+}
+.gf-stat {
+  border-top: 2px solid var(--border-subtle);
+}
+.gf-stat:first-child {
+  border-top-color: var(--brand-primary);
+}
+.gf-content label {
+  overflow-wrap: anywhere;
+}
+.gf-content :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+.gf-content .gf-search input {
+  width: auto;
+  flex: 1;
+}
+.gf-content .gf-controls > label:has(input[type="month"]) {
+  max-width: 260px;
+}

@@ -4,15 +4,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        iron: "#0A0A0A",
-        charcoal: "#111418",
-        plate: "#1A1F26",
-        steel: "#252C35",
-        fire: "#FF4500",
-        ember: "#FF6B35",
-        gold: "#FFB800",
-        chalk: "#E8E8E0",
-        mist: "#8B9099",
+        gold: "var(--metallic-gold)",
+        champagne: "var(--champagne)",
+        bronze: "var(--bronze)",
+        copper: "var(--copper)",
+        carbon: "var(--bg-carbon)",
+        deep: "var(--bg-deep)",
+        energy: "var(--energy-orange)",
+        iron: "var(--bg-primary)",
+        charcoal: "var(--bg-secondary)",
+        plate: "var(--surface-primary)",
+        steel: "var(--surface-elevated)",
+        fire: "var(--brand-primary)",
+        ember: "var(--brand-secondary)",
+        chalk: "var(--text-primary)",
+        mist: "var(--text-secondary)",
         bgPrimary: "var(--bg-primary)",
         bgSecondary: "var(--bg-secondary)",
         bgAccent: "var(--bg-accent)",
@@ -24,17 +30,17 @@ export default {
         borderSubtle: "var(--border-subtle)",
         success: "var(--success)",
         warning: "var(--warning)",
-        danger: "var(--danger)"
+        danger: "var(--danger)",
       },
       fontFamily: {
-        sans: ['"Barlow"', "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
-        display: ['"Bebas Neue"', "sans-serif"],
-        heading: ['"Barlow Condensed"', '"Barlow"', "sans-serif"],
-        body: ['"Barlow"', "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
-        cond: ['"Barlow Condensed"', "sans-serif"],
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"]
-      }
-    }
+        sans: ["Manrope", "sans-serif"],
+        body: ["Manrope", "sans-serif"],
+        display: ["Space Grotesk", "sans-serif"],
+        heading: ["Space Grotesk", "sans-serif"],
+        cond: ["Space Grotesk", "sans-serif"],
+        mono: ["JetBrains Mono", "monospace"],
+      },
+    },
   },
-  plugins: []
+  plugins: [],
 };

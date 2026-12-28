@@ -1,0 +1,263 @@
+@font-face {
+  font-family: Space Grotesk;
+  src: url("@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Manrope;
+  src: url("@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: JetBrains Mono;
+  src: url("@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}
+:root {
+  --bg-deep: #050608;
+  --bg-carbon: #0b0d10;
+  --bronze: #80552d;
+  --copper: #b87333;
+  --champagne: #e8c78d;
+  --energy-orange: #ff7139;
+  --background-deep: #050608;
+  --background-primary: #08090b;
+  --background-secondary: #111318;
+  --titanium: #343941;
+  --metallic-silver: #bfc5cc;
+  --brand-copper: #ff7139;
+  --molten-orange: #ff4500;
+  --metallic-gold: #d4af37;
+  --energy-gold: #ffb800;
+  --bg-primary: var(--background-primary);
+  --bg-secondary: var(--background-secondary);
+  --surface-primary: #181b20;
+  --surface-elevated: #343941;
+  --brand-primary: #e9b668;
+  --brand-secondary: var(--champagne);
+  --text-primary: #f4f1ea;
+  --text-secondary: #9299a5;
+  --border-subtle: #272c33;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+  --display: "Space Grotesk", sans-serif;
+  --body: Manrope, sans-serif;
+  --numbers: "JetBrains Mono", monospace;
+  --color-iron: var(--bg-primary);
+  --color-charcoal: var(--bg-secondary);
+  --color-plate: var(--surface-primary);
+  --color-steel: var(--surface-elevated);
+  --color-fire: var(--brand-primary);
+  --color-ember: var(--brand-secondary);
+  --color-gold: var(--warning);
+  --color-chalk: var(--text-primary);
+  --color-mist: var(--text-secondary);
+  --color-border: var(--border-subtle);
+  --color-border-accent: color-mix(in srgb, var(--brand-primary) 40%, transparent);
+  --color-glow: transparent;
+  --bg-accent: var(--surface-elevated);
+  --color-primary: var(--brand-primary);
+  --color-secondary: var(--brand-secondary);
+  --color-accent: var(--brand-primary);
+  --color-primary-rgb: 233, 182, 104;
+  --color-secondary-rgb: 232, 199, 141;
+  --color-accent-rgb: 233, 182, 104;
+  color-scheme: dark;
+}
+body {
+  font: 500 15px/1.6 var(--body);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--display);
+  letter-spacing: -0.04em;
+}
+#root {
+  isolation: isolate;
+}
+:focus-visible {
+  outline: 2px solid var(--brand-secondary);
+  outline-offset: 5px;
+}
+::selection {
+  background: var(--brand-secondary);
+  color: var(--bg-primary);
+}
+.forge-field {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  overflow: hidden;
+  opacity: 0.42;
+  background: center/cover url("/images/summit.webp");
+}
+.forge-field canvas,
+.forge-object canvas {
+  height: 100%;
+  width: 100%;
+  display: block;
+}
+.forge-field.field-home {
+  opacity: 1;
+  mask-image: linear-gradient(100deg, #0006, #000f 58%);
+}
+.forge-field.field-owner {
+  opacity: 0.34;
+  background-image: url("/images/fallbacks/panels.webp");
+}
+.forge-field.field-trainer {
+  opacity: 0.13;
+}
+.forge-field.field-customer {
+  opacity: 0.14;
+}
+.forge-object {
+  pointer-events: none;
+  position: relative;
+  isolation: isolate;
+}
+.forge-object > div,
+.forge-object .forge-poster {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 0.45s;
+}
+.forge-object:not(.is-live) > div,
+.forge-object.is-live .forge-poster {
+  opacity: 0;
+}
+.forge-object:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, #ff71391c, transparent 67%);
+  z-index: -1;
+}
+.forge-brand {
+  display: inline-flex;
+  gap: 11px;
+  align-items: center;
+  font: 700 23px/1 var(--display);
+  letter-spacing: -0.06em;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.forge-brand svg {
+  width: 34px;
+  color: var(--brand-primary);
+}
+.copper-btn,
+.line-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  min-height: 49px;
+  padding: 0 23px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  font: 750 14px var(--body);
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
+}
+.copper-btn,
+.btn-primary {
+  background: var(--brand-primary);
+  color: var(--bg-primary);
+  box-shadow: none;
+}
+.copper-btn:hover,
+.btn-primary:hover {
+  background: var(--brand-secondary);
+  transform: translateY(-2px);
+  box-shadow: none;
+}
+.line-btn {
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+}
+.line-btn:hover {
+  border-color: var(--text-secondary);
+}
+.copper-btn:disabled,
+.line-btn:disabled {
+  opacity: 0.65;
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: var(--brand-secondary);
+  font: 500 11px/1.4 var(--numbers);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.kicker:before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  background: var(--brand-primary);
+}
+.card,
+.input-field,
+.btn-ghost,
+.btn-primary {
+  clip-path: none;
+  border-radius: 10px;
+}
+.card {
+  background: var(--bg-secondary);
+  border-color: var(--border-subtle);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  .forge-field {
+    display: none;
+  }
+}
+.forge-object:not(.is-live) .forge-poster {
+  opacity: 1;
+}
+.gf .recharts-wrapper {
+  font-family: var(--numbers);
+}
+
+@media (max-width: 760px) {
+  .forge-field:not(.field-owner) {
+    background-image: url("/images/summit-mobile.webp");
+  }
+}
+
+.forge-field canvas {
+  opacity: 0;
+  transition: opacity 0.6s;
+}

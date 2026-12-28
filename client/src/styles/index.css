@@ -8,35 +8,7 @@
   }
 }
 
-:root {
-  --color-iron: #0A0A0A;
-  --color-charcoal: #111418;
-  --color-plate: #1A1F26;
-  --color-steel: #252C35;
-  --color-fire: #FF4500;
-  --color-ember: #FF6B35;
-  --color-gold: #FFB800;
-  --color-chalk: #E8E8E0;
-  --color-mist: #8B9099;
-  --color-border: rgba(255, 255, 255, 0.06);
-  --color-border-accent: rgba(255, 69, 0, 0.2);
-  --color-glow: rgba(255, 69, 0, 0.15);
-  --bg-primary: var(--color-charcoal);
-  --bg-secondary: var(--color-plate);
-  --bg-accent: var(--color-steel);
-  --color-primary: var(--color-fire);
-  --color-secondary: var(--color-gold);
-  --color-accent: var(--color-ember);
-  --color-primary-rgb: 255, 69, 0;
-  --color-secondary-rgb: 255, 184, 0;
-  --color-accent-rgb: 255, 107, 53;
-  --text-primary: var(--color-chalk);
-  --text-secondary: var(--color-mist);
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --danger: #ef4444;
-}
+
 
 * {
   box-sizing: border-box;
@@ -55,7 +27,7 @@ body {
 
 body {
   margin: 0;
-  font-family: "Barlow", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--body);
   color: var(--color-chalk);
   background: var(--color-charcoal);
 }
@@ -72,7 +44,7 @@ h4,
 h5,
 h6 {
   margin: 0;
-  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-family: var(--display);
 }
 
 p {
@@ -559,7 +531,7 @@ select:focus {
     0 30px 90px rgba(0, 0, 0, 0.58),
     0 0 0 1px rgba(249, 115, 22, 0.22),
     0 0 42px rgba(249, 115, 22, 0.12);
-  animation: slideUpFade 0.6s ease-out both, loginCardBreathe 5.6s ease-in-out 0.6s infinite;
+  animation: slideUpFade 0.6s ease-out both;
 }
 
 .onboarding-aside {
@@ -1674,7 +1646,7 @@ select:focus {
     0 0 0 12px rgba(255, 107, 0, 0.08),
     0 0 48px rgba(255, 107, 0, 0.42);
   color: #090909;
-  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-family: var(--display);
   font-size: 2.4rem;
   font-weight: 900;
   animation: welcomeMarkPulse 1.8s ease-in-out infinite;
@@ -1855,7 +1827,7 @@ select:focus {
 
 .feature-radar-stats strong {
   color: #ff6b00;
-  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-family: var(--display);
   font-size: 1.65rem;
   line-height: 1;
 }
@@ -2363,7 +2335,7 @@ select:focus {
   border-radius: 0.45rem;
   background: #1a1a1a;
   color: #ff6b00;
-  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-family: var(--display);
   font-size: 1.15rem;
   font-weight: 800;
 }
@@ -2450,7 +2422,7 @@ select:focus {
 
 .workout-stat-grid strong {
   color: #ff6b00;
-  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-family: var(--display);
   font-size: 1.45rem;
   line-height: 1;
 }
@@ -4016,7 +3988,7 @@ select:focus {
 .hero-mini-stat strong {
   font-size: 1.35rem;
   font-weight: 900;
-  font-family: "Barlow Condensed", "Barlow", sans-serif;
+  font-family: var(--display);
   color: #f97316;
   line-height: 1;
 }

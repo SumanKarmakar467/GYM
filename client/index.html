@@ -3,19 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f97316" />
+    <script>
+      if (location.pathname === "/") {
+        const poster = document.createElement("link");
+        Object.assign(poster, {
+          rel: "preload",
+          as: "image",
+          fetchPriority: "high",
+          href: matchMedia("(max-width: 760px)").matches
+            ? "/images/fallbacks/dumbbell-sm.webp"
+            : "/images/fallbacks/dumbbell.webp",
+        });
+        document.head.append(poster);
+      }
+    </script>
+    <meta name="theme-color" content="#08090B" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="GymForge" />
     <meta
       name="description"
-      content="AI-powered workout plans, habit tracking, and motivational tools for athletes who mean it. Free forever."
+      content="AI-powered workout plans, habit tracking, and motivational tools for athletes who mean it. Built for members, trainers and owners."
     />
-    <meta
-      name="keywords"
-      content="gym, workout planner, AI fitness, habit tracker, workout generator"
-    />
+    <meta name="keywords" content="gym, workout planner, AI fitness, habit tracker, workout generator" />
     <meta name="author" content="GymForge" />
 
     <meta property="og:type" content="website" />
@@ -23,7 +34,7 @@
     <meta property="og:title" content="GymForge — AI Workout Planner" />
     <meta
       property="og:description"
-      content="AI-powered workout plans, habit tracking, and motivational tools for athletes who mean it. Free forever."
+      content="AI-powered workout plans, habit tracking, and motivational tools for athletes who mean it. Built for members, trainers and owners."
     />
     <meta property="og:image" content="/og-image.png" />
 
@@ -32,10 +43,6 @@
     <meta name="twitter:description" content="AI-powered workout plans for athletes who mean it." />
     <meta name="twitter:image" content="/og-image.png" />
 
-    <link rel="preconnect" href="https://gym-p9ku.onrender.com" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@700;900&display=swap" rel="stylesheet" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />

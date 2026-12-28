@@ -27,14 +27,16 @@ services:
       - key: NODE_ENV
         value: production
       - key: DISABLE_LOCAL_DB_FALLBACK
-        value: "false"
-      - key: ALLOW_PRODUCTION_LOCAL_DB_FALLBACK
         value: "true"
+      - key: ALLOW_PRODUCTION_LOCAL_DB_FALLBACK
+        value: "false"
       - key: RETRY_MONGO
         value: "true"
       - key: MONGO_DNS_SERVERS
         value: 1.1.1.1,8.8.8.8
       - key: ENABLE_DEMO_LOGIN
-        value: "true"
+        value: "false"
       - key: DEMO_EMAIL
         value: demo@gymforge.app
+      - key: FIREBASE_PROJECT_ID
+        sync: false

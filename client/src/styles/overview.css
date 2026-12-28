@@ -1,0 +1,237 @@
+.gf {
+  background: transparent;
+  font: 500 14px/1.55 var(--body);
+  color: var(--text-primary);
+}
+.gf-head .forge-brand {
+  width: 184px;
+}
+.gf-head h1 {
+  font: 700 21px/1.2 var(--display);
+  letter-spacing: -0.035em;
+}
+.gf-head button {
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+.gf-head button:hover {
+  background: var(--surface-elevated);
+}
+.gf small,
+.gf-content th {
+  font: 500 11px/1.5 var(--numbers);
+  letter-spacing: 0.06em;
+}
+.gf-head small {
+  color: var(--brand-secondary);
+}
+.gf-side {
+  border-right: 1px solid var(--border-subtle);
+  padding: 18px 10px;
+}
+.gf-side a {
+  font-size: 13px;
+  border-radius: 5px;
+  transition:
+    background 0.17s,
+    color 0.17s;
+}
+.gf nav a.active,
+.gf nav a:hover {
+  color: var(--brand-primary);
+  background: color-mix(in srgb, var(--brand-primary) 9%, transparent);
+}
+.gf-panel,
+.gf-stat,
+.gf-stat:first-child {
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  transition:
+    transform 0.22s,
+    border-color 0.22s;
+}
+.gf-stat small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.gf-stat svg {
+  color: var(--brand-primary);
+  flex: none;
+}
+.gf-stat strong {
+  font: 600 clamp(17px, 1.55vw, 26px)/1.4 var(--numbers);
+  letter-spacing: -0.05em;
+  text-transform: capitalize;
+  margin-top: 12px;
+}
+.gf-panel h2,
+.gf-content h3 {
+  font: 650 21px/1.25 var(--display);
+  letter-spacing: -0.035em;
+  text-transform: none;
+}
+.gf-content a {
+  font-weight: 700;
+  color: var(--brand-secondary);
+}
+.gf-content a:hover {
+  text-decoration: underline;
+}
+.gf-content button {
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.gf-content :is(input, select, textarea):focus {
+  border-color: var(--brand-secondary);
+}
+.gf-content td {
+  font-variant-numeric: tabular-nums;
+}
+.gf-content tbody tr:hover {
+  background: var(--surface-primary);
+}
+.gf-content .gf-controls {
+  align-items: center;
+}
+.forge-title,
+.forge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.forge-title {
+  margin: 10px 0 7px;
+}
+.forge-title h2 {
+  font: 700 clamp(29px, 3.25vw, 54px)/1.1 var(--display);
+  letter-spacing: -0.06em;
+  margin-top: 10px;
+}
+.gf-content .forge-title > a {
+  border-radius: 7px;
+  background: var(--brand-primary);
+  color: var(--bg-primary);
+  padding: 13px 21px;
+}
+.forge-row {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.forge-row:last-of-type {
+  margin-bottom: 14px;
+}
+.forge-row span,
+.forge-row > b:last-child {
+  font: 500 14px var(--numbers);
+  color: var(--brand-secondary);
+}
+.forge-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--surface-elevated);
+  margin-right: 10px;
+  border-radius: 50%;
+  color: var(--text-primary);
+}
+.activity-dial {
+  display: grid;
+  place-items: center;
+  width: 132px;
+  flex: none;
+  margin: 4px 14px 4px 0;
+}
+.activity-dial > * {
+  grid-area: 1/1;
+  text-align: center;
+}
+.activity-dial svg {
+  transform: rotate(-90deg);
+  width: 100%;
+}
+.activity-dial strong {
+  display: block;
+  font: 600 23px var(--numbers);
+  letter-spacing: -0.05em;
+}
+.gf-content > .gf-content {
+  width: 100%;
+}
+.gf-content dialog[open] {
+  animation: appear 0.2s ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (hover: hover) {
+  .gf-stat:hover {
+    transform: translateY(-2px);
+    border-color: var(--text-secondary);
+  }
+}
+@media (max-width: 950px) {
+  .gf-head .forge-brand {
+    display: none;
+  }
+  .gf-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gf-head h1 {
+    font-size: 18px;
+  }
+  .gf-stat small {
+    font-size: 10px;
+  }
+  .gf-stat {
+    padding: 13px;
+  }
+  .gf-stat strong {
+    font-size: clamp(14px, 4vw, 20px);
+  }
+}
+@media (max-width: 760px) {
+  .gf-head {
+    position: sticky;
+    top: 0;
+  }
+  .gf-head div {
+    min-width: 0;
+  }
+  .gf-bottom {
+    border-top: 1px solid var(--border-subtle);
+  }
+  .gf nav.gf-bottom a {
+    font-size: 11px;
+  }
+}
+
+.gf-skeleton {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.gf-skeleton div {
+  height: 115px;
+  background: var(--surface-primary);
+  border-radius: 10px;
+  animation: breathe 1s ease-in-out infinite alternate;
+}
+.gf-skeleton div:last-child {
+  grid-column: 1/-1;
+  height: 260px;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.42;
+  }
+}

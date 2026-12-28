@@ -95,7 +95,7 @@ const ProfilePage = () => {
   };
 
   const onDeleteAccount = async () => {
-    if (deleteText !== "DELETE" || deletePending) {
+    if (deleteText !== "DEACTIVATE" || deletePending) {
       return;
     }
 
@@ -105,7 +105,7 @@ const ProfilePage = () => {
       await api.delete("/auth/me");
       localStorage.removeItem("token");
       setUser(null);
-      toast.success("Account deleted. Stay strong.");
+      toast.success("Account deactivated.");
       navigate("/", { replace: true });
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to delete account.");
@@ -284,7 +284,7 @@ const ProfilePage = () => {
 
         <section className="card mt-5 border-rose-500/50 p-5 md:p-7">
           <h2 className="text-2xl font-semibold text-rose-100">Danger Zone</h2>
-          <p className="mt-2 text-sm text-rose-200/90">Delete your account and all associated data permanently.</p>
+          <p className="mt-2 text-sm text-rose-200/90">Deactivate sign-in and retain your history.</p>
           <button
             type="button"
             onClick={() => {
@@ -293,7 +293,7 @@ const ProfilePage = () => {
             }}
             className="mt-4 rounded-xl border border-rose-500/70 bg-rose-500/15 px-4 py-2 text-sm font-semibold text-rose-100 hover:bg-rose-500/25"
           >
-            Delete Account
+            Deactivate account
           </button>
         </section>
       </main>
@@ -301,14 +301,14 @@ const ProfilePage = () => {
       {modalOpen ? (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 px-4">
           <div className="w-full max-w-md rounded-2xl border border-rose-500/60 bg-[#111] p-6">
-            <h3 className="text-xl font-bold">Type DELETE to confirm</h3>
-            <p className="mt-2 text-sm text-zinc-300">This action cannot be undone.</p>
+            <h3 className="text-xl font-bold">Type DEACTIVATE to confirm</h3>
+            <p className="mt-2 text-sm text-zinc-300">You will be signed out.</p>
             <input
               type="text"
               className="input-field mt-4"
               value={deleteText}
               onChange={(event) => setDeleteText(event.target.value)}
-              placeholder="DELETE"
+              placeholder="DEACTIVATE"
             />
 
             <div className="mt-5 flex items-center justify-end gap-3">
@@ -322,10 +322,10 @@ const ProfilePage = () => {
               <button
                 type="button"
                 onClick={onDeleteAccount}
-                disabled={deleteText !== "DELETE" || deletePending}
+                disabled={deleteText !== "DEACTIVATE" || deletePending}
                 className="rounded-xl border border-rose-500/70 bg-rose-500/20 px-4 py-2 text-sm font-semibold text-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {deletePending ? "Deleting..." : "Confirm Delete"}
+                {deletePending ? "Deactivating..." : "Confirm deactivation"}
               </button>
             </div>
           </div>

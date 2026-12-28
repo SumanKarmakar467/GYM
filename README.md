@@ -1,88 +1,37 @@
-* GymForge
+# GymForge 2.0
 
-GymForge is a full-stack MERN app for AI-generated physique plans and daily training tracking.
+[Obsidian Matrix Gold design, verification and screenshots](docs/GOLD.md)
 
-## Stack
+One React application and one Express API support independent athletes, gym customers, coaches and gym owners. Existing fitness features remain under the customer workspace. The landing page remains public.
 
-- Frontend: React 18 + Vite + Tailwind + Framer Motion + React Query + Firebase Auth
-- Backend: Node + Express + MongoDB + Passport Google OAuth + JWT cookies
-- AI: Anthropic Claude (`claude-sonnet-4-20250514`)
+- [Product scope and verification](docs/PRD.md)
+- [Architecture, schema and permissions](docs/ARCHITECTURE.md)
+- [API contracts](docs/API.md)
+- [Backup, migration and owner setup](docs/MIGRATION.md)
+- [Change inventory](docs/FILES.md)
 
-## Features
+## Local development
 
-- Landing, auth, onboarding wizard, plan generation, plan viewer, workout detail, tracker, profile
-- Firebase Authentication (email/password + Google popup) on client
-- Backend Firebase ID token exchange (`POST /api/auth/firebase`) -> JWT access (15m) + refresh (7d) in HttpOnly cookies
-- Claude-based structured plan generation
-- Auto-seeded exercise todos, weekly stats, streak endpoint
+Use Node 24, npm and a MongoDB replica set or Atlas cluster. A standalone mongod cannot support the transactions used here. Install in both directories with `npm ci`. Create missing .env files from their adjacent .env.example templates. Preserve any existing files. Use a separate development database.
 
-## Environment
+1. Set MONGO_URI and MONGO_DB_NAME in server/.env. Set JWT_SECRET and JWT_REFRESH_SECRET to distinct high-entropy values. Generate each independently with `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"`. Set FRONTEND_URL to http://localhost:5173 and PORT to 5000.
+2. Point VITE_LOCAL_API_URL at http://localhost:5000/api. Leave VITE_API_URL empty locally or set it explicitly to that origin and path. Set VITE_FIREBASE_* and the corresponding server FIREBASE_PROJECT_ID for Google popup sign-in. Passport uses GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_CALLBACK_URL. Register the exact callback and authorized domains in the provider consoles.
+3. ANTHROPIC_API_KEY enables Claude. Without it the existing local programming rules generate a plan. GYM_CURRENCY defaults to INR and GYM_TIMEZONE to Asia/Kolkata. Keep demo and fallback disabled for normal use.
+4. In server run `npm run dev`. In another terminal run `npm run dev` from client. Check /api/health for MongoDB. Run the migration review before signing into an existing database.
+5. Use public registration for independent customers. For a gym, follow [owner setup](docs/MIGRATION.md). Invite trainers and customers from the owner's directory. Deliver setup links privately after verifying the recipient.
 
-Backend environment values live in `server/.env`.
-Frontend environment values live in `client/.env`.
-For admin panel access, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `server/.env`, and matching `VITE_ADMIN_EMAIL` in `client/.env`.
-Use `server/.env.example` as the backend template. Never commit real `.env` files or API keys.
+## Checks
 
-## MongoDB Atlas Deployment
+Run `npm test` and `npm run lint` in server. The suite starts an isolated single-node replica set. The first run downloads MongoDB unless MONGOMS_SYSTEM_BINARY points to a compatible local executable. No application database is used by the tests. Run `npm test` and `npm run build` in client. For the browser suite build with VITE_API_URL=/api, then run `npm run test:browser` in server with local Chrome installed. For this local Windows workspace the downloaded test binary is available from server via `$env:MONGOMS_SYSTEM_BINARY=(Resolve-Path ../.cache/mongod.exe).Path`. It is ignored by Git. The suite serves that bundle with a temporary API on loopback. It needs the client dev dependencies installed. Screenshots use the ignored .cache directory in the current working directory.
 
-If Render logs say `Could not connect to any servers in your MongoDB Atlas cluster`, Atlas is blocking the server IP or the Mongo URI is wrong.
+## Deployment checklist
 
-1. In MongoDB Atlas, open **Security > Network Access**.
-2. For a portfolio/demo deployment on Render, add `0.0.0.0/0` so Render's changing outbound IPs can connect. For a stricter production setup, use a paid/static outbound IP provider and whitelist only that IP.
-3. In Render, set `MONGO_URI` to a full Atlas URI that includes the database name, for example:
+- Back up and rehearse on staging. Review previously tracked legacy server/.local-db files and Git history as sensitive. Never publish them as static content. Rotate any exposed credentials and invalidate old sessions. The application ignores that directory.
+- Render uses render.yaml with server as the root and npm start. Set secrets in the provider. Use NODE_ENV=production, DISABLE_LOCAL_DB_FALLBACK=true, ALLOW_PRODUCTION_LOCAL_DB_FALLBACK=false, ENABLE_DEMO_LOGIN=false and RETRY_MONGO=true. Restrict Atlas network access to authorized egress addresses. Use a dedicated least-privilege database user with index creation privileges during provisioning.
+- On Vercel select client as root, Vite, npm run build and dist. client/vercel.json provides SPA rewrites and service worker headers. Set VITE_API_URL to the HTTPS API URL ending in /api before building. Production defaults to /api and requires an actual reverse proxy if left relative. The checked-in SPA rewrite alone does not proxy requests.
+- Prefer same-site HTTPS hosts such as app.example.org and api.example.org. Set FRONTEND_URL to exact trusted origins, comma-separated, without paths or trailing slashes. The first is used for invitations and OAuth redirects. Configure TRUST_PROXY_HOPS=1 only behind exactly one trusted forwarding proxy that overwrites client-supplied addresses. Check rate limiting from different IPs. Separate vercel.app and onrender.com sites may encounter browser third-party cookie blocking.
+- Verify /api/health, migrations, account setup, Google login, refresh, logout, membership and receipt flows, install and update on a physical mobile device before opening access. Coordinate SPA, service worker and API rollout. Stop writes before rollback. No command automatically deploys or migrates production.
 
-```text
-mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/gymforge?retryWrites=true&w=majority&appName=Cluster0
-```
+## Isolated demo
 
-4. Keep `DISABLE_LOCAL_DB_FALLBACK=false` and `RETRY_MONGO=true` on Render. The app will keep working with the local JSON fallback if Atlas is temporarily blocked, and it will retry MongoDB in the background.
-5. Check `/api/health`. It reports `database: "mongodb"` when Atlas is connected, or `database: "local-json-fallback"` when the fallback is active.
-
-For portfolio reviews, keep `ENABLE_DEMO_LOGIN=true`. The login page includes a **Try Demo** button that creates a seeded demo user, profile, workout plan, and todos in whichever database is active.
-
-## Run Locally
-
-1. `cd server && npm install`
-2. `cd ../client && npm install`
-3. `cd ../server && npm run dev`
-4. `cd ../client && npm run dev`
-
-Server runs on `http://localhost:5000` and client on `http://localhost:5173`.
-
-## API Endpoints
-
-### Auth
-- `POST /api/auth/register`
-- `POST /api/auth/login`
-- `POST /api/auth/admin-login`
-- `POST /api/auth/firebase`
-- `POST /api/auth/logout`
-- `POST /api/auth/refresh`
-- `GET /api/auth/me`
-- `GET /api/auth/google`
-- `GET /api/auth/google/callback`
-
-### Onboarding
-- `POST /api/onboarding`
-- `GET /api/onboarding/me`
-
-### Workout
-- `POST /api/workout/generate`
-- `GET /api/workout/me`
-- `DELETE /api/workout/me`
-
-### Todos
-- `GET /api/todos?date=YYYY-MM-DD`
-- `POST /api/todos`
-- `PATCH /api/todos/:id`
-- `DELETE /api/todos/:id`
-- `GET /api/todos/stats`
-- `GET /api/todos/streak`
-
-### Profile
-- `GET /api/profile/me`
-- `PATCH /api/profile/me`
-
-### Admin (requires `role=admin`)
-- `GET /api/admin/overview`
-- `GET /api/admin/users`
+Only a development process with no MONGO_URI and DISABLE_LOCAL_DB_FALLBACK=false can use server/.dev-db. Use ENABLE_DEMO_LOGIN=true and VITE_ENABLE_DEMO_LOGIN=true only for a disposable local demo. Legacy customer tools can use that mode. Gym workspaces and all financial operations require MongoDB. Never put real personal data in the demo.

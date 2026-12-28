@@ -3,7 +3,7 @@ import { addDays, getStartOfWeek, toYmd } from "./date";
 // Must match the server's DEMO_EMAIL env var (default: "demo@gymforge.app").
 export const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL || "demo@gymforge.app";
 
-export const isDemoAthlete = (user) => String(user?.email || "").toLowerCase() === DEMO_EMAIL;
+export const isDemoAthlete = (user) => import.meta.env.DEV && user?.isDemo && String(user?.email || "").toLowerCase() === DEMO_EMAIL;
 
 const homeExercises = {
   push: [

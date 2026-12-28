@@ -1,0 +1,106 @@
+# Change inventory
+
+## Created (37)
+
+- client/public/clear-private.js
+- client/src/api/customer.js
+- client/src/api/nativeSteps.js
+- client/src/api/owner.js
+- client/src/api/trainer.js
+- client/src/components/WorkspaceUI.jsx
+- client/src/pages/Workspace.jsx
+- client/src/pages/customer/Customer.jsx
+- client/src/pages/owner/Owner.jsx
+- client/src/pages/owner/Reports.jsx
+- client/src/pages/public/Setup.jsx
+- client/src/pages/trainer/Trainer.jsx
+- client/src/styles/workspace.css
+- client/tests/pwa.test.js
+- client/tests/routes.test.js
+- docs/API.md
+- docs/ARCHITECTURE.md
+- docs/FILES.md
+- docs/MIGRATION.md
+- docs/PRD.md
+- server/controllers/workspace.js
+- server/eslint.config.js
+- server/middleware/access.js
+- server/migrations/roles.js
+- server/models/gym.js
+- server/routes/workspace.js
+- server/scripts/manage.js
+- server/services/coaching.js
+- server/services/customer.js
+- server/services/directory.js
+- server/services/extensions.js
+- server/services/ledger.js
+- server/services/owner.js
+- server/services/session.js
+- server/tests/browser.mjs
+- server/tests/system.test.js
+- server/validators/input.js
+
+## Modified (54)
+
+- .gitignore
+- README.md
+- client/.env.example
+- client/package-lock.json
+- client/package.json
+- client/src/App.jsx
+- client/src/api/api.js
+- client/src/components/ProtectedRoute.jsx
+- client/src/components/layout/AppNavbar.jsx
+- client/src/components/workout/WorkoutThreeViewer.jsx
+- client/src/context/AuthContext.jsx
+- client/src/lib/firebase.js
+- client/src/pages/AdminPage.jsx
+- client/src/pages/LoginPage.jsx
+- client/src/pages/OnboardingPage.jsx
+- client/src/pages/ProfilePage.jsx
+- client/src/pages/WorkoutDetailPage.jsx
+- client/src/styles/index.css
+- client/src/utils/authRoute.js
+- client/src/utils/demoUserData.js
+- client/src/utils/realtime.js
+- client/vite.config.js
+- render.yaml
+- server/.env.example
+- server/config/db.js
+- server/config/passport.js
+- server/controllers/adminController.js
+- server/controllers/authController.js
+- server/controllers/onboardingController.js
+- server/controllers/todoController.js
+- server/controllers/workoutController.js
+- server/index.js
+- server/middleware/adminOnly.js
+- server/middleware/errorHandler.js
+- server/middleware/protect.js
+- server/middleware/rateLimiter.js
+- server/models/OnboardingProfile.js
+- server/models/TodoItem.js
+- server/models/User.js
+- server/models/WorkoutPlan.js
+- server/package-lock.json
+- server/package.json
+- server/routes/adminRoutes.js
+- server/routes/authRoutes.js
+- server/routes/dietRoutes.js
+- server/routes/onboardingRoutes.js
+- server/routes/profileRoutes.js
+- server/routes/todoRoutes.js
+- server/routes/wallpaperRoutes.js
+- server/routes/workoutRoutes.js
+- server/services/activityService.js
+- server/services/firebaseAuth.js
+- server/services/tokenService.js
+- server/utils/localModel.js
+
+## Removed from the Git index and preserved locally (5)
+
+- server/.local-db/onboarding-profiles.json
+- server/.local-db/todo-items.json
+- server/.local-db/userActivities.json
+- server/.local-db/users.json
+- server/.local-db/workout-plans.json

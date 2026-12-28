@@ -6,14 +6,14 @@ const PageTransition = ({ children }) => {
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence initial={false}>
       <motion.div
         key={location.pathname}
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: 0 }}
+        exit={{opacity:0,transition:{duration:0}}}
         transition={{
-          duration: prefersReducedMotion ? 0 : 0.25,
+          duration: prefersReducedMotion ? 0 : 0.16,
           ease: "easeOut"
         }}
       >

@@ -1,9 +1,2 @@
-const adminOnly = (req, res, next) => {
-  if (!req.user || req.user.role !== "admin") {
-    return res.status(403).json({ message: "Admin access required." });
-  }
-
-  return next();
-};
-
-export default adminOnly;
+import { authorizeRoles } from "./access.js";
+export default authorizeRoles("owner");

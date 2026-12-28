@@ -1,3 +1,4 @@
+import { authorizeRoles } from "../middleware/access.js";
 import express from "express";
 import {
   createTodo,
@@ -5,13 +6,13 @@ import {
   getTodos,
   getTodoStats,
   getTodoStreak,
-  toggleTodo
+  toggleTodo,
 } from "../controllers/todoController.js";
 import protect from "../middleware/protect.js";
 
 const router = express.Router();
 
-router.use(protect);
+router.use(protect, authorizeRoles("customer"));
 router.get("/", getTodos);
 router.post("/", createTodo);
 router.patch("/:id", toggleTodo);
