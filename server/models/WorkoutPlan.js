@@ -3,6 +3,7 @@ import { createHybridModel } from "../utils/localModel.js";
 
 const exerciseSchema = new mongoose.Schema(
   {
+    guideId:String,
     name: { type: String, required: true },
     weightKg: Number,
     instructions: String,
@@ -47,6 +48,7 @@ const workoutPlanSchema = new mongoose.Schema(
     effectiveFrom: String,
     endDate: String,
     trainerNotes: String,
+    requestId:String,
     planName: { type: String, required: true },
     goal: { type: String, required: true },
     level: { type: String, default: "" },
@@ -62,6 +64,7 @@ const workoutPlanSchema = new mongoose.Schema(
 );
 
 workoutPlanSchema.index({ userId: 1, status: 1, source: 1 });
+workoutPlanSchema.index({userId:1,requestId:1},{unique:true,partialFilterExpression:{requestId:{$type:"string"}}});
 const WorkoutPlan = createHybridModel(mongoose.model("WorkoutPlan", workoutPlanSchema), "workout-plans", {
   weeks: [],
 });

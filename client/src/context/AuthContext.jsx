@@ -28,23 +28,23 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   };
 
-  const exchangeFirebaseSession = async (firebaseUser) => {
+  const exchangeFirebaseSession = async (firebaseUser,requestedRole) => {
     const idToken = await firebaseUser.getIdToken();
-    const { data } = await api.post("/auth/firebase", { idToken });
+    const { data } = await api.post("/auth/firebase", { idToken, requestedRole });
     setUser(data.user);
     broadcast();
     return data.user;
   };
 
-  const register = async ({ name, email, password, dietPreference }) => {
-    const { data } = await api.post("/auth/register", { name, email, password, dietPreference });
+  const register = async ({ name, email, password, mobile, dietPreference }) => {
+    const { data } = await api.post("/auth/register", { name, email, password, mobile, dietPreference });
     setUser(data.user);
     broadcast();
     return data.user;
   };
 
-  const login = async ({ email, password }) => {
-    const { data } = await api.post("/auth/login", { email, password });
+  const login = async ({ email, password, requestedRole }) => {
+    const { data } = await api.post("/auth/login", { email, password, requestedRole });
     setUser(data.user);
     broadcast();
     return data.user;
@@ -57,7 +57,7 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   };
 
-  const loginWithGoogle = async () => {
+  const loginWithGoogle = async (requestedRole) => {
     const { auth, googleProvider, signInWithPopup, updateProfile } = await firebase();
     if (!auth) throw Error("Google sign-in is not configured");
     const credential = await signInWithPopup(auth, googleProvider);
@@ -68,7 +68,7 @@ export const AuthProvider = ({ children }) => {
         // Ignore profile sync failure because backend session exchange is the source of truth.
       }
     }
-    return exchangeFirebaseSession(credential.user);
+    return exchangeFirebaseSession(credential.user,requestedRole);
   };
 
   const channel = useRef(null);

@@ -310,6 +310,8 @@ export const register = async (req, res) => {
       return res.status(400).json({ message: "Password must be at least 8 characters." });
     }
 
+    const mobile = typeof req.body.mobile==="string"? req.body.mobile.replace(/[\s()-]/g,"").replace(/^(?:\+91)?([6-9]\d{9})$/,"+91$1"):"";
+if(!/^\+91[6-9]\d{9}$/.test(mobile))return res.status(400).json({message:"Enter a 10-digit Indian mobile number."});
     const existingUser = await User.findOne({ email }).select("+passwordHash");
     if (existingUser?.passwordHash) {
       return res.status(409).json({ message: "Email is already registered." });
@@ -323,6 +325,7 @@ export const register = async (req, res) => {
     const user = await User.create({
       name,
       email,
+      mobile,
       role: "customer",
       dietPreference,
       passwordHash,
@@ -368,6 +371,7 @@ export const login = async (req, res) => {
     }
 
     if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
+    if(req.body.requestedRole && req.body.requestedRole!==user.role)return res.status(403).json({message:"This account does not match the selected role. Choose the correct role."});
     await issueAuthTokens(res, user);
 
     await recordActivity(user._id, "login", "Logged in with email and password.");
@@ -421,6 +425,7 @@ export const firebaseAuth = async (req, res) => {
       $or: [{ firebaseUid }, { email }],
     }).select("+refreshToken");
 
+    if(req.body.requestedRole && req.body.requestedRole!==(user?.role||"customer"))return res.status(403).json({message:"Choose the correct role for this account."});
     if (!user) {
       user = await User.create({
         name,

@@ -1,225 +1,338 @@
-import JourneyVisual from "../components/three/JourneyVisual";
-import { useState, lazy, Suspense } from "react";
-import { Link } from "react-router-dom";
-import {
-  ArrowUpRight,
-  ArrowRight,
-  ArrowDown,
-  Pause,
-  Play,
-  Menu,
-  X,
-  Activity,
-  Dumbbell,
-  Users,
-  Wallet,
-  CalendarDays,
-  Check,
-} from "lucide-react";
-import { useReducedMotion } from "framer-motion";
-import Brand from "../components/Brand";
-import HeroScene from "../components/three/HeroScene";
-import DownloadAppButton from "../components/DownloadAppButton";
-import Reveal from "../components/Reveal";
-import "../styles/landing.css";
-const Movement = lazy(() => import("../components/three/Movement"));
-const experiences = [
-  {
-    role: "Members",
-    Icon: Dumbbell,
-    title: "Know your next set.",
-    copy: "Open your session, check the movement, and record the weight you actually lifted. Your history stays with you as the plan changes.",
-    features: ["Personal training plans", "Exercise history", "Weight and steps"],
-  },
-  {
-    role: "Trainers",
-    Icon: Users,
-    title: "Coach between sessions.",
-    copy: "Build a training week, see who is ready for a review, and give feedback using the progress your members choose to share.",
-    features: ["Weekly workout builder", "Assigned members", "Progress reviews"],
-  },
-  {
-    role: "Owners",
-    Icon: Wallet,
-    title: "Run the floor and the books.",
-    copy: "Follow a membership from the first check-in to the next renewal. Record partial payments and reconcile the day from the same workspace.",
-    features: ["Trainer allocation", "Attendance register", "Invoices and reports"],
-  },
-];
-export default function LandingPage() {
-  const [menu, setMenu] = useState(false),
-    [paused, pause] = useState(false),
-    [active, select] = useState(0);
-  const [live, setLive] = useState(false);
-  const reduced = useReducedMotion();
-  const item = experiences[active];
+import { useLayoutEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
+import PublicShell, {
+  Icon,
+  MotionButton,
+  useMotion,
+} from "../components/crimson/PublicShell";
+import silk from "../components/crimson/silk";
+import dither from "../components/crimson/dither-veil";
+import terrain from "../components/crimson/topography";
+function effects(scope) {
+  silk(scope);
+  dither(scope);
+  terrain(scope);
+}
+function DitherVeilAthlete() {
   return (
-    <div className="obsidian" id="top">
-      <header className="forge-nav wrap">
-        <Brand />
-        <nav className={menu ? "expanded" : ""} aria-label="Main" onClick={() => setMenu(false)}>
-          <a href="#platform">Platform</a>
-          <a href="#movement">Movement guide</a>
-          <a href="#tracking">Tracking</a>
-          <a href="#membership">Memberships</a>
-        </nav>
-        <div>
-          <Link className="nav-login" to="/login">
-            Sign in
-          </Link>
-          <Link className="copper-btn" to="/register">
-            Get started <ArrowUpRight size={17} />
-          </Link>
-          <button className="menu-key" aria-expanded={menu} aria-label="Menu" onClick={() => setMenu(!menu)}>
-            {menu ? <X /> : <Menu />}
-          </button>
-        </div>
-      </header>
-      <main>
-        <section className="forge-hero wrap">
-          <div className="forge-field field-home" aria-hidden="true" />
-          <div className="hero-main">
-            <div className="hero-copy">
-              <div className="kicker">Training & gym management</div>
-              <h1>
-                Strength
+    <div
+      className="hero-art dither-hero"
+      id="heroArt"
+      aria-label="Dither Veil interactive athlete"
+    >
+      <div className="art-glow"></div>
+      <div className="orbit orbit-a"></div>
+      <div className="orbit orbit-b"></div>
+      <div className="orbit orbit-c"></div>
+      <div className="dither-fallback" aria-hidden="true"></div>
+      <canvas
+        id="heroCanvas"
+        aria-label="An athlete revealed through moving dither particles"
+      ></canvas>
+      <div className="dither-hint">MOVE OR TAP TO REVEAL</div>
+    </div>
+  );
+}
+function SilkHero() {
+  return (
+    <section id="home" className="silk-chapter">
+      <div className="silk-stage" id="silkStage">
+        <section className="silk-next" id="about" aria-label="About GymForge">
+          <div className="chapter-atmosphere"></div>
+          <div className="chapter-inner next-layout">
+            <div className="next-copy">
+              <div className="eyebrow">
+                <span className="mini-line"></span> MORE THAN A MEMBERSHIP
+              </div>
+              <h2>
+                Every rep.
                 <br />
-                is <em>forged.</em>
+                Every role.
+                <br />
+                <em>Connected.</em>
+              </h2>
+              <p>
+                A better way to keep trainers, gym members and management in
+                sync. From the first workout to the daily operations behind the
+                scenes, everything has a place.
+              </p>
+              <Link className="btn secondary large" to="/#roles">
+                Find your experience
+              </Link>
+            </div>
+            <DitherVeilAthlete />
+          </div>
+        </section>
+        <section
+          className="silk-front"
+          id="silkFront"
+          aria-label="The connected gym"
+        >
+          <div className="silk-photo" aria-hidden="true"></div>
+          <canvas
+            id="silkCanvas"
+            aria-label="Interactive flowing gym photograph"
+          ></canvas>
+          <div className="silk-scrim"></div>
+          <div className="chapter-inner front-layout">
+            <div className="hero-copy silk-copy">
+              <div className="eyebrow">
+                <span className="mini-line"></span> ALL YOUR FITNESS. ONE PLACE.
+              </div>
+              <h1>
+                TRAIN
+                <br />
+                SMARTER.
+                <br />
+                <em>RUN STRONGER.</em>
               </h1>
               <p>
-                Train with purpose. Track every milestone.
-                <br />
-                Run your gym with precision.
+                The connected gym experience for members, trainers and owners.
+                Manage your fitness journey, coach with clarity and keep your
+                gym moving.
               </p>
-              <div className="hero-links">
-                <Link className="copper-btn" to="/register">
-                  Start training <ArrowRight size={19} />
+              <div className="hero-actions">
+                <Link className="btn primary large" to="/register">
+                  Start your journey
                 </Link>
-                <a className="line-btn" href="#movement">
-                  <Activity size={18} /> Movement guide
-                </a>
+                <Link className="btn secondary large" to="/#roles">
+                  Explore platform
+                </Link>
               </div>
-            </div>
-            <div className="hero-product">
-              <HeroScene onLive={setLive} paused={paused} />
-              <div className="equipment-label">
-                <span>01 / 07</span>
-                <i /> Titanium dumbbell
+              <div className="hero-note">
+                <span></span> Built for every role in your gym.
               </div>
             </div>
           </div>
-          <div className="hero-bottom">
-            <a href="#platform">
-              <ArrowDown size={17} />
-              Scroll to explore
-            </a>
-            <div className="ticks" />
-            {live && !reduced && (
-              <button aria-label={paused ? "Play scene" : "Pause scene"} onClick={() => pause(!paused)}>
-                {paused ? <Play size={15} /> : <Pause size={15} />}
-              </button>
-            )}
+          <div className="silk-image-label">
+            <span className="mini-line"></span> THE CONNECTED GYM
+          </div>
+          <div className="silk-bottom">
+            <Link to="/#about" className="silk-scroll">
+              <span className="scroll-wheel"></span>
+              <span>Scroll to explore</span>
+            </Link>
+            <span className="silk-instruction">
+              Move your pointer to feel the flow
+            </span>
           </div>
         </section>
-        <section className="forge-section wrap" id="platform">
-          <Reveal>
-            <div className="kicker">The platform</div>
-            <h2>One gym. Three perspectives.</h2>
-          </Reveal>
-          <div className="role-selector">
-            <div>
-              {experiences.map(({ role, Icon }, i) => (
-                <button key={role} onClick={() => select(i)} aria-pressed={i === active}>
-                  <Icon size={21} />
-                  {role}
-                  <ArrowUpRight size={19} />
-                </button>
-              ))}
-            </div>
-            <article key={item.role}>
-              <h3>{item.title}</h3>
-              <p>{item.copy}</p>
-              <ul>
-                {item.features.map((f) => (
-                  <li key={f}>
-                    <Check size={15} />
-                    {f}
-                  </li>
-                ))}
-              </ul>
-            </article>
-          </div>
-        </section>
-        <section className="forge-section wrap" id="movement">
-          <Suspense fallback={<p>Loading movement guide...</p>}>
-            <Movement />
-          </Suspense>
-        </section>
-        <section className="forge-section wrap tracking" id="tracking">
-          <Reveal>
-            <div className="kicker">Activity tracking</div>
-            <h2>
-              Every rep.
-              <br />
-              Every step.
-            </h2>
-            <p>
-              Mark sets complete, log daily steps and track your weight over time. Switch between a week and a
-              month to see how your routine is changing.
-            </p>
-            <Link to="/register">
-              Build a routine <ArrowRight size={17} />
-            </Link>
-          </Reveal>
-          <JourneyVisual kind="rings" />
-        </section>
-        <section className="forge-section wrap tracking" id="coaching">
-          <JourneyVisual kind="network" />
-          <Reveal>
-            <div className="kicker">Coaching</div>
-            <h2>Every athlete in view.</h2>
-            <p>
-              Build a plan for each member, review shared progress and leave feedback for their next workout.
-            </p>
-            <Link to="/login">
-              Open coaching workspace <ArrowRight size={17} />
-            </Link>
-          </Reveal>
-        </section>
-        <section className="forge-section wrap membership" id="membership">
+        <canvas id="silkEdge" aria-hidden="true"></canvas>
+        <div className="chapter-controls">
+          <MotionButton />
+        </div>
+      </div>
+    </section>
+  );
+}
+function Roles() {
+  return (
+    <section id="roles" className="section roles-section">
+      <div className="section-inner">
+        <div className="section-heading">
           <div>
-            <div className="kicker">Memberships</div>
+            <div className="eyebrow">
+              <span className="mini-line"></span> YOUR ROLE. YOUR EXPERIENCE.
+            </div>
             <h2>
-              From check-in
+              Three roles.
               <br />
-              to renewal.
+              <em>One powerful platform.</em>
             </h2>
-            <p>
-              Members can see their expiry date and balance. Owners can review attendance, issue receipts and
-              export reports.
-            </p>
-            <Link to="/login">
-              <CalendarDays size={17} />
-              Open your workspace <ArrowUpRight size={17} />
-            </Link>
           </div>
-          <JourneyVisual kind="facets" />
-        </section>
-        <section className="forge-end wrap">
-          <h2>Reach the summit.</h2>
-          <Link to="/register" className="copper-btn">
-            Create an account <ArrowRight size={18} />
+          <p>
+            Whatever your place in the gym, there is a dedicated space for you.
+          </p>
+        </div>
+        <div className="role-grid">
+          <article className="role-card owner">
+            <div className="role-top">
+              <div className="role-icon" data-icon="owner">
+                <Icon role="owner" />
+              </div>
+              <span>OWNER</span>
+            </div>
+            <h3>Run your gym.</h3>
+            <p>Keep your members, trainers and daily operations organized.</p>
+            <ul>
+              <li>Member and trainer management</li>
+              <li>Membership and activity overview</li>
+              <li>A dedicated owner workspace</li>
+            </ul>
+            <Link to="/login#owner" className="role-link">
+              Owner login{" "}
+            </Link>
+          </article>
+          <article className="role-card customer">
+            <div className="role-top">
+              <div className="role-icon" data-icon="customer">
+                <Icon role="customer" />
+              </div>
+              <span>CUSTOMER</span>
+            </div>
+            <h3>Own your journey.</h3>
+            <p>
+              Stay focused on your training with an experience built around you.
+            </p>
+            <ul>
+              <li>Personal workout experience</li>
+              <li>Track your training goals</li>
+              <li>Connect with your trainer</li>
+            </ul>
+            <Link to="/register" className="role-link">
+              Become a member{" "}
+            </Link>
+          </article>
+          <article className="role-card trainer">
+            <div className="role-top">
+              <div className="role-icon" data-icon="trainer">
+                <Icon role="trainer" />
+              </div>
+              <span>TRAINER</span>
+            </div>
+            <h3>Coach with focus.</h3>
+            <p>Stay connected to your members and their fitness journeys.</p>
+            <ul>
+              <li>Member-focused coaching</li>
+              <li>Organize workout guidance</li>
+              <li>Dedicated trainer workspace</li>
+            </ul>
+            <Link to="/login#trainer" className="role-link">
+              Trainer login{" "}
+            </Link>
+          </article>
+        </div>
+      </div>
+    </section>
+  );
+}
+function HowItWorks() {
+  return (
+    <section className="section how-section" id="how">
+      <div className="section-inner">
+        <div className="section-heading">
+          <div>
+            <div className="eyebrow">
+              <span className="mini-line"></span> GET STARTED
+            </div>
+            <h2>
+              From first login
+              <br />
+              <em>to first rep.</em>
+            </h2>
+          </div>
+          <p>
+            Getting into your space is simple, whether you’re here to train,
+            coach or manage.
+          </p>
+        </div>
+        <div className="steps">
+          <article>
+            <div className="step-number">01</div>
+            <h3>Choose your role</h3>
+            <p>
+              Select Owner, Trainer or Customer when signing in. New
+              registrations are always customers.
+            </p>
+          </article>
+          <article>
+            <div className="step-number">02</div>
+            <h3>Access your workspace</h3>
+            <p>
+              Sign in to your dedicated account. New customers can create their
+              own profile.
+            </p>
+          </article>
+          <article>
+            <div className="step-number">03</div>
+            <h3>Keep moving</h3>
+            <p>
+              Use the tools designed for your training, coaching or management
+              journey.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+  );
+}
+function Home() {
+  const { key, hash } = useLocation();
+  const { paused } = useMotion();
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const id = hash.slice(1) || "home",
+        track = document.getElementById("home"),
+        stage = document.getElementById("silkStage");
+      const behavior = paused ? "instant" : "smooth";
+      if (id === "home") window.scrollTo({ top: 0, behavior: "instant" });
+      else if (id === "about" && !track.closest(".compact-chapters"))
+        window.scrollTo({
+          top: track.offsetTop + track.offsetHeight - stage.offsetHeight,
+          behavior,
+        });
+      else document.getElementById(id)?.scrollIntoView({ behavior });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [key, hash]);
+  return (
+    <div id="homePage" className="view">
+      <SilkHero />
+      <Roles />
+      <HowItWorks />
+      <section className="section cta-section">
+        <div className="cta-halo"></div>
+        <div className="section-inner cta-inner">
+          <div>
+            <div className="eyebrow">
+              <span className="mini-line"></span> READY WHEN YOU ARE
+            </div>
+            <h2>
+              Make your
+              <br />
+              <em>next move.</em>
+            </h2>
+          </div>
+          <div>
+            <p>
+              Start your fitness journey today or log in to your existing gym
+              workspace.
+            </p>
+            <div className="hero-actions">
+              <Link className="btn primary large" to="/register">
+                Create an account
+              </Link>
+              <Link className="btn secondary large" to="/login">
+                Log in
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+      <footer>
+        <div className="section-inner footer-inner">
+          <Link className="brand" to="/#home">
+            <span className="brand-icon">GF</span>
+            <span>
+              GYM<span className="brand-accent">FORGE</span>
+              <small>GYM PLATFORM</small>
+            </span>
           </Link>
-        </section>
-      </main>
-      <footer className="wrap">
-        <Brand />
-        <a href="#top">Back to top</a>
-        <a href="https://github.com/SumanKarmakar467/GYM" rel="noreferrer" target="_blank">
-          GitHub
-        </a>
-        <DownloadAppButton variant="small" />
+          <p>Train smarter. Run stronger.</p>
+          <div>
+            <Link to="/#home">Home</Link>
+            <Link to="/login">Log in</Link>
+            <Link to="/register">Sign up</Link>
+          </div>
+        </div>
       </footer>
     </div>
+  );
+}
+export default function LandingPage() {
+  return (
+    <PublicShell effects={effects}>
+      <Home />
+    </PublicShell>
   );
 }

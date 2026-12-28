@@ -1,3 +1,5 @@
+import {rateLimit} from "express-rate-limit";
+import {activity,ask,draft,dispatch,preferences as contact} from "../services/forge.js";
 import { directory } from "../services/directory.js";
 import { Router } from "express";
 import protect from "../middleware/protect.js";
@@ -68,4 +70,10 @@ owner.post("/memberships", handle(enroll));
 owner.post("/payments", handle(recordPayment));
 owner.post("/attendance", handle(attendance));
 owner.put("/settings", handle(settings));
+const limit=rateLimit({windowMs:60000,limit:12,keyGenerator:req=>String(req.user._id)})
+for(const r of [customer,trainer,owner]){
+r.get("/forge",handle(activity));r.post("/forge/chat",limit,handle(ask));r.post("/forge/contact",limit,handle(contact))
+r.post("/forge/draft",limit,handle(draft));r.post("/forge/confirm",limit,handle(req=>dispatch(req)))
+r.patch("/forge/read",handle(({user})=>Notification.updateMany({customerId:user._id,readAt:null},{readAt:new Date()})))
+}
 export default router;

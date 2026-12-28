@@ -165,7 +165,7 @@ export async function business({ user, gym, today, query }) {
   const day = (d) => localDate(gym.timezone, d);
   const [people, assignments, plans, terms, bills, payments, attendance, monthly] = await Promise.all([
     User.find({ gymId, role: { $in: ["customer", "trainer"] }, isDemo: { $ne: true } })
-      .select("name email role accountStatus joinedAt")
+      .select("name email role accountStatus joinedAt +mobile")
       .sort({ name: 1 })
       .lean(),
     TrainerAssignment.find({ ...scope, status: "active" }).lean(),
@@ -189,6 +189,7 @@ export async function business({ user, gym, today, query }) {
       { $sort: { _id: 1 } },
     ]),
   ]);
+  for(const person of people){if(person.mobile)person.masked="******"+person.mobile.slice(-4);delete person.mobile}
   const customers = people.filter((p) => p.role === "customer"),
     trainers = people.filter((p) => p.role === "trainer");
   const memberships = terms.map((m) => term(m, today)),

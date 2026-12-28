@@ -1,3 +1,4 @@
+import {dispatch,recipients,draft} from "../services/forge.js";
 import nodemailer from 'nodemailer';
 import {execFileSync} from "node:child_process";
 import test from "node:test";
@@ -11,7 +12,7 @@ import { term, balances } from "../services/ledger.js";
 import { migrate } from "../migrations/roles.js";
 import { isLocalDataFallbackActive } from "../utils/localModel.js";
 import User from "../models/User.js";
-import { Gym, Payment, Invoice, MembershipPlan, Attendance, WorkoutLog, AuditLog } from "../models/gym.js";
+import { Membership, Gym, Payment, Invoice, MembershipPlan, Attendance, WorkoutLog, AuditLog } from "../models/gym.js";
 import WorkoutPlan from "../models/WorkoutPlan.js";
 import TodoItem from "../models/TodoItem.js";
 import Profile from "../models/OnboardingProfile.js";
@@ -124,17 +125,23 @@ test("isolated replica set API", async (t) => {
   })
   await t.test("login, public registration and account checks", async () => {
     await agent()("owner/dashboard", undefined, 401);
+    const signup = { name: "Test", email: "self@example.org", password, role: "owner" };
+    await agent()("auth/register", signup, 400);
+    await agent()("auth/register", { ...signup, mobile: "abc123" }, 400);
     assert.equal(
       (
         await agent()(
           "auth/register",
-          { name: "Test", email: "self@example.org", password, role: "owner" },
+          { ...signup, mobile: "+919000000001" },
           201,
         )
       ).user.role,
       "customer",
     );
+    const account = await User.findOne({ email: signup.email }).select("+mobile");
+    assert.equal(account.mobile, "+919000000001");
     await c("auth/login", { email: customer.email, password: "wrong" }, 401);
+    await agent()("auth/login",{email:customer.email,password,requestedRole:"owner"},403);
     for (const [fn, u] of [
       [o, owner],
       [c, customer],
@@ -278,6 +285,58 @@ test("isolated replica set API", async (t) => {
     await o("owner/attendance", { ...body, out: true });
     assert.equal(await Attendance.countDocuments(), 1);
   });
+  await t.test("Crimson profile and idempotent generation",async()=>{
+const profile={age:23,heightCm:178.5,weightKg:76.3,gender:"other",guideAvatar:"female",experienceLevel:"Beginner",goal:"calisthenics",environment:"mixed",durationMonths:5,dietPreference:"non-veg"}
+await c("onboarding",{...profile,durationMonths:121},400)
+assert.equal((await c("onboarding",profile)).durationWeeks,22)
+const request={useProfile:true,requestId:randomUUID()}
+const plan=await c("workout/generate",request,201)
+assert.equal(plan.weeks.length,22)
+assert.equal(plan.weeks[0].days[0].exercises[0].guideId,"pushup")
+assert.equal((await c("workout/generate",request))._id,plan._id)
+assert.equal((await c("onboarding/me")).guideAvatar,"female")
+})
+await t.test("Consent, permissions, eligibility, failure and deduplicated delivery",async()=>{
+await c("customer/forge/draft",{action:"fees"},403)
+await a("trainer/forge/draft",{action:"fees"},403)
+await c("customer/forge/contact",{mobile:"not-phone",consent:true},400)
+assert.equal((await a("trainer/forge/draft",{action:"task"})).recipients.length,0)
+const req={user:owner,gym,today}
+assert.equal((await recipients(req,"fees"))[0].eligible,false)
+await User.updateOne({_id:customer._id},{mobile:"+919000000002",smsConsent:true,mobileVerifiedAt:new Date()})
+const due=await o("owner/forge/draft",{action:"due"})
+assert.equal(due.recipients[0].eligible,true)
+assert.ok(!JSON.stringify(due).includes("9000000002"))
+const body={...await draft({...req,body:{action:"fees"}}),message:"Please review your account.",confirm:true,ids:[customer.id]}
+await o("owner/forge/confirm",body,503)
+await o("owner/forge/confirm",{...body,ids:[stranger.id]},403)
+await o("owner/forge/confirm",{...body,confirm:false},400)
+await assert.rejects(dispatch({...req,body:{...body,proof:due.proof}},async()=>{}),/new draft/)
+let calls=0;const send=async()=>({id:"mock",status:++calls===1?"failed":"queued"})
+assert.deepEqual((await dispatch({...req,body},send)).results,["failed"])
+await dispatch({...req,body},send)
+assert.equal(calls,1)
+assert.deepEqual((await dispatch({...req,body:{...body,retry:true}},send)).results,["queued"])
+await dispatch({...req,body:{...body,retry:true}},send)
+assert.equal(calls,2)
+const originalGym=process.env.STAFF_GYM_ID,original=process.env.GYM_OWNER_PHONE,consent=process.env.STAFF_SMS_CONSENT
+try{
+process.env.STAFF_GYM_ID=gym.id;process.env.GYM_OWNER_PHONE="+919000000003";process.env.STAFF_SMS_CONSENT="true"
+for(const action of ["salary","increment","attendance","task"]){
+const id=["salary","increment"].includes(action)?owner.id:customer.id
+await dispatch({...req,user:other,body:{...body,...await draft({...req,user:other,body:{action}}),task:"Practice squats",ids:[id]}},send)
+}
+}finally{if(originalGym)process.env.STAFF_GYM_ID=originalGym;else delete process.env.STAFF_GYM_ID;if(original)process.env.GYM_OWNER_PHONE=original;else delete process.env.GYM_OWNER_PHONE;if(consent)process.env.STAFF_SMS_CONSENT=consent;else delete process.env.STAFF_SMS_CONSENT}
+assert.equal(await TodoItem.countDocuments({exerciseName:"Practice squats"}),1)
+assert.equal((await recipients(req,"fine")).length,0)
+const invoice=await Invoice.findOne({customerId:customer._id})
+await Invoice.updateOne({_id:invoice._id},{kind:"fine"})
+await dispatch({...req,body:{...body,...await draft({...req,body:{action:"fine"}})}},send)
+await Membership.updateOne({_id:invoice.membershipId},{startDate:today,endDate:add(today,4)})
+await dispatch({...req,body:{...body,...await draft({...req,body:{action:"renewal"}})}},send)
+await c("customer/forge/contact",{optOut:true})
+await assert.rejects(dispatch({...req,body},send),/consent/)
+})
   await t.test("migration is explicit and repeatable", async () => {
     const users = mongoose.connection.collection("users");
     await users.updateOne({ _id: customer._id }, { $set: { role: "user" } });

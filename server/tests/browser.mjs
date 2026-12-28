@@ -69,6 +69,8 @@ try {
       "dashboard steps progress workouts workout-history membership trainer payments notifications goals diet todos attendance profile wallpaper",
   })) {
     await page.goto(url + "/login");
+    await page.locator(`[data-role="${role}"]`).click();
+
     await page.locator("input[type=email]").fill(users[role].email);
     await page.locator("input[type=password]").fill(password);
     await page.locator("button[type=submit]").click();

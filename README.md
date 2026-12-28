@@ -1,6 +1,6 @@
 # GymForge 2.0
 
-[Obsidian Matrix Gold design, verification and screenshots](docs/GOLD.md)
+[Crimson Steel V2 setup, integrations and file inventory](docs/CRIMSON.md) | [Archived Gold design](docs/GOLD.md)
 
 One React application and one Express API support independent athletes, gym customers, coaches and gym owners. Existing fitness features remain under the customer workspace. The landing page remains public.
 

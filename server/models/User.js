@@ -5,6 +5,8 @@ const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    mobileVerifiedAt:Date,smsConsent:{type:Boolean,default:false},
+    mobile: { type: String, select: false, match: /^\+?\d{7,15}$/ },
     role: { type: String, enum: ["customer", "trainer", "owner"], default: "customer", index: true },
     gymId: mongoose.Schema.Types.ObjectId,
     assignmentRevision: Number,

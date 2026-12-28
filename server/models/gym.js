@@ -127,6 +127,7 @@ export const Invoice = model(
   {
     ...scope,
     membershipId: id,
+    kind:{type:String,enum:["membership","fine"]},
     invoiceNumber: { type: String, unique: true },
     totalAmountPaise: money,
     dueDate: String,
@@ -179,3 +180,5 @@ export const AuditLog = model("AuditLog", {
   recordId: id,
   details: Object,
 });
+
+export const Dispatch=model("Dispatch",{actor:id,gymId:id,actorRole:String,recipient:id,action:String,key:String,status:String,task:{type:String,default:null},message:String,destination:String,providerId:String},[[{actor:1,key:1,recipient:1},unique]])
