@@ -23,3 +23,10 @@ test("Workbox configuration isolates API requests and retains install metadata",
   assert.match(config,/display: "standalone"/);
   assert.match(config,/clear-private\.js/);
 });
+test("Vercel navigations refresh HTML without disabling hashed asset caching",()=>{
+  const config=readFileSync(new URL("../vite.config.js",import.meta.url),"utf8");
+  assert.doesNotMatch(config,/globPatterns:.*html/);
+  assert.match(config,/navigateFallback: null/);
+  const {headers}=JSON.parse(readFileSync(new URL("../vercel.json",import.meta.url),"utf8"));
+  assert.ok(headers.some(rule=>rule.has?.some(h=>h.key==="accept"&&new RegExp(h.value).test("text/html"))&&rule.headers.some(h=>h.key==="Cache-Control"&&h.value==="no-store")));
+});

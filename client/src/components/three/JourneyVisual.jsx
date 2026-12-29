@@ -11,7 +11,7 @@ export default function JourneyVisual({ kind }) {
     kind === "rings" ? (
       <div className="orbit-still" />
     ) : (
-      <img loading="lazy" src={"/images/" + kind + ".webp"} alt="" />
+      <img loading="lazy" decoding="async" width="640" height="360" src={"/images/" + kind + ".webp"} alt="" />
     );
   return (
     <div ref={ref} className={"exhibit " + kind} aria-hidden>

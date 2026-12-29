@@ -13,12 +13,12 @@ import {
 import { fitness } from "./coaching.js";
 import { balances, term, tx } from "./ledger.js";
 import { check, num, optional, date, add } from "../validators/input.js";
-export async function overview({ user, gym, today }) {
+export async function overview({ user, gym, today, query }) {
   const customerId = user._id,
     gymId = user.gymId || null,
     scope = { customerId, gymId };
   const [data, link, terms, invoices, payments] = await Promise.all([
-    fitness(user, gymId),
+    fitness(user, gymId, null, query?.view==='summary'),
     TrainerAssignment.findOne({ ...scope, status: "active" }),
     Membership.find(scope).sort({ startDate: -1 }).lean(),
     Invoice.find(scope).lean(),
@@ -68,7 +68,7 @@ export async function overview({ user, gym, today }) {
     shareFitness: user.shareFitness,
     dailyGoal: user.dailyGoal,
     gym: gym && { name: gym.name, currency: gym.currency, timezone: gym.timezone },
-    notifications: await Notification.find({ customerId }).sort({ _id: -1 }),
+    notifications: await Notification.find({ customerId }).sort({ _id: -1 }).lean(),
   };
 }
 export function saveSteps({ body: b, user, today }) {

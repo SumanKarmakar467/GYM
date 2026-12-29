@@ -1,4 +1,6 @@
-﻿import { useState, useRef, useEffect, useContext } from "react";
+import { SkeletonLoader } from "../WorkspaceUI";
+import useAuth from "../../hooks/useAuth";
+import { useState, useRef, useEffect, useContext } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Dumbbell } from "lucide-react";
@@ -180,9 +182,10 @@ function Detail({ x, gender, close, complete, done, busy }) {
   );
 }
 export default function Workouts({ overview }) {
+  const { user } = useAuth();
   const plan = useQuery({
-    queryKey: ["current-plan"],
-    queryFn: async () => (await api.get("/workout/me")).data,
+    queryKey: ["current-plan", user.id],
+    queryFn: async ({ signal }) => (await api.get("/workout/me",{ signal })).data,
   });
   if (plan.isError)
     return (
@@ -190,7 +193,7 @@ export default function Workouts({ overview }) {
         Retry loading workout
       </button>
     );
-  if (plan.isPending || !overview) return <p>Loading workout…</p>;
+  if (plan.isPending || !overview) return <SkeletonLoader />;
   if (!plan.data?.weeks?.length)
     return (
       <Link to="/onboarding" className="btn primary">
@@ -233,8 +236,8 @@ function Schedule({ plan, data }) {
   const key = ["training", plan._id, ymd(i)],
     todos = useQuery({
       queryKey: key,
-      queryFn: async () =>
-        (await api.get("/todos", { params: { date: ymd(i) } })).data,
+      queryFn: async ({signal}) =>
+        (await api.get("/todos", { signal, params: { date: ymd(i) } })).data,
     });
   const item = (k) =>
     todos.data?.find(
@@ -269,13 +272,16 @@ function Schedule({ plan, data }) {
     if (busy || !t)
       return toast.error("Workout task unavailable. Refresh and try again.");
     wait(true);
+    await client.cancelQueries({queryKey:key, exact:true});
+    const previous = client.getQueryData(key);
+    client.setQueryData(key, rows => rows?.map(r => r._id===t._id ? {...r,completed:!t.completed} : r));
     try {
       const { data: saved } = await api.patch("/todos/" + t._id, {
         completed: !t.completed,
         ...actual,
       });
       client.setQueryData(key, (rows) =>
-        rows.map((r) => (r._id === t._id ? saved : r)),
+        rows?.map((r) => (r._id === t._id ? saved : r)),
       );
       client.invalidateQueries();
       show(false);
@@ -286,6 +292,8 @@ function Schedule({ plan, data }) {
           : "Workout reopened in todo.",
       );
     } catch (e) {
+      if (client.getQueryState(key)) client.setQueryData(key, previous);
+      client.invalidateQueries({queryKey:key});
       toast.error(e.response?.data?.message || "Unable to update workout.");
     } finally {
       wait(false);
@@ -481,7 +489,7 @@ function Schedule({ plan, data }) {
                 >
                   <button
                     className="exercise-check"
-                    disabled={busy || todos.isPending}
+                    aria-busy={busy} disabled={busy || todos.isPending}
                     aria-label={
                       (done ? "Undo completion " : "Mark complete ") + x.name
                     }

@@ -6,7 +6,7 @@ body:has(.crimson) {
 }
 .crimson {
   font:
-    400 16px/normal Inter,
+    400 16px/normal "Inter Variable", Inter,
     Arial,
     Helvetica,
     sans-serif;
@@ -24,7 +24,7 @@ body:has(.crimson) {
   letter-spacing: normal;
 }
 .crimson {
-  font-family: Inter, Arial, Helvetica, sans-serif;
+  font-family: "Inter Variable", Inter, Arial, Helvetica, sans-serif;
   color: #f1f1f2;
   background: #0b0c0e;
   --bg: #0b0c0e;
@@ -1174,7 +1174,7 @@ body:has(.crimson) {
   position: absolute;
   inset: 1% 8% 1% 10%;
   z-index: 2;
-  background: url("assets/athlete.png") center/contain no-repeat;
+  background: url("assets/athlete-1280.webp") center/contain no-repeat;
   mix-blend-mode: lighten;
   mask-image: radial-gradient(
     ellipse at center,
@@ -1338,7 +1338,7 @@ body:has(.crimson) {
   pointer-events: none;
 }
 .crimson .silk-photo {
-  background: url("assets/gym.png") center 51% / cover no-repeat;
+  background: url("assets/gym-1280.webp") center 51% / cover no-repeat;
   z-index: 0;
 }
 .crimson #silkCanvas {
@@ -1927,3 +1927,13 @@ body:has(.crimson) {
   opacity: 0.6;
   cursor: wait;
 }
+
+@media(max-width:640px) {
+ .crimson .dither-fallback {background-image:url("assets/athlete-640.webp")}
+}
+@media(min-width:1441px) {
+ .crimson .dither-fallback {background-image:url("assets/athlete-1920.webp")}
+}
+
+@media(max-width:640px){.crimson .silk-photo{background-image:url("assets/gym-640.webp")}}
+@media(min-width:1441px){.crimson .silk-photo{background-image:url("assets/gym-1920.webp")}}

@@ -1,3 +1,5 @@
+import {timed} from "./telemetry.js";
+import {redis} from "./shared.js";
 import User from "../models/User.js";
 import {
   Gym,
@@ -132,9 +134,29 @@ export async function attendance({ user, body: b }) {
   );
   return Attendance.create({ ...scope, checkInAt: new Date(), recordedBy, source: "owner" });
 }
-export function createPlan({ user, body: b }) {
+const planKey = gymId => "gf:"+process.env.NODE_ENV+":v4:owner:definitions:"+gymId;
+async function definitions(scope){
+  const load=()=>timed("mongo.planDefinitions",()=>MembershipPlan.find(scope).lean());
+  if(!process.env.REDIS_URL)return load();
+  const key=planKey(scope.gymId);
+  let cache, version;
+  try {
+    cache=await redis();
+    version=await cache.get(key+":revision") || "0";
+    const hit=await timed("redis.planDefinitions",()=>cache.get(key+":"+version));
+    if(hit && hit.length<131072){
+      const plans=JSON.parse(hit);
+      if(Array.isArray(plans) && plans.every(p=>String(p.gymId)===String(scope.gymId)))return plans;
+    }
+  } catch {return load()}
+  const plans=await load();
+  const raw=JSON.stringify(plans);
+  if(raw.length<131072) await cache.set(key+":"+version,raw,"EX",60+Math.floor(Math.random()*20)).catch(()=>{});
+  return plans;
+}
+export async function createPlan({ user, body: b }) {
   const durationUnit = choice(b.durationUnit, ["days", "months"]);
-  return MembershipPlan.create({
+  const plan=await MembershipPlan.create({
     gymId: user.gymId,
     name: str(b.name),
     pricePaise: num(b.pricePaise, 1, 1e12),
@@ -143,6 +165,8 @@ export function createPlan({ user, body: b }) {
     description: optional(b.description),
     benefits: optional(b.benefits).split(",").filter(Boolean),
   });
+  if(process.env.REDIS_URL)await redis().then(db=>db.incr(planKey(user.gymId)+":revision")).catch(()=>{});
+  return plan;
 }
 export function settings({ gym, body: b }) {
   const timezone = str(b.timezone);
@@ -170,7 +194,7 @@ export async function business({ user, gym, today, query }) {
       .sort({ name: 1 })
       .lean(),
     TrainerAssignment.find({ ...scope, status: "active" }).lean(),
-    MembershipPlan.find(scope).lean(),
+    definitions(scope),
     Membership.find(scope).sort({ startDate: -1 }).lean(),
     Invoice.find(scope).sort({ dueDate: 1 }).lean(),
     Payment.find(scope).select("-idempotencyKey").sort({ paidAt: -1, _id: 1 }).lean(),

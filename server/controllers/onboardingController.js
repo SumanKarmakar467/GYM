@@ -19,7 +19,7 @@ const normalizePayload = (body = {}) => ({
   environment: String(body.environment || "").toLowerCase(),
   durationWeeks: body.durationMonths!=null?Math.round(Number(body.durationMonths)*4.35):Number(body.durationWeeks),
  durationMonths:body.durationMonths==null?null:Number(body.durationMonths),guideAvatar:body.guideAvatar,experienceLevel:body.experienceLevel,
-  dietPreference: String(body.dietPreference || "veg").toLowerCase()
+  dietPreference: String(body.dietPreference || "").toLowerCase()
 });
 
 const getProfileValidationErrors = (payload) => {

@@ -369,6 +369,7 @@ test("isolated replica set API", async (t) => {
       goal: "athlete",
       environment: "gym",
       durationWeeks: 4,
+      dietPreference: 'veg',
     });
   });
   const path = "trainer/customers/" + customer.id;
@@ -533,11 +534,21 @@ test("isolated replica set API", async (t) => {
       durationMonths: 5,
       dietPreference: "non-veg",
     };
+    await c("onboarding", { ...profile, dietPreference: undefined }, 400);
     await c("onboarding", { ...profile, durationMonths: 121 }, 400);
     assert.equal((await c("onboarding", profile)).durationWeeks, 22);
     const request = { useProfile: true, requestId: randomUUID() };
     const plan = await c("workout/generate", request, 201);
     assert.equal(plan.weeks.length, 22);
+    const library=await c("customer/plans?limit=1");
+    assert.equal(library.items.length,1);
+    assert.equal(library.items[0].weeks,undefined);
+    const weeks=await c("customer/plans/"+plan._id+"/weeks?page=2");
+    assert.equal(weeks.items.length,8);
+    assert.equal(weeks.hasMore,true);
+    await c("customer/plans?limit=50",undefined,400);
+    await a("customer/plans/"+plan._id+"/weeks",undefined,403);
+    await c("customer/plans/"+new mongoose.Types.ObjectId()+"/weeks",undefined,404);
     assert.equal(plan.weeks[0].days[0].exercises[0].guideId, "pushup");
     assert.equal((await c("workout/generate", request))._id, plan._id);
     assert.equal((await c("onboarding/me")).guideAvatar, "female");

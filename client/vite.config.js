@@ -4,6 +4,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import { localRoles } from "./scripts/localRoles.mjs";
 
 export default defineConfig({
+  build: {assetsInlineLimit: 0},
   plugins: [
     localRoles(),
     react(),
@@ -11,6 +12,7 @@ export default defineConfig({
       registerType: "autoUpdate",
       devOptions: { enabled: false, suppressWarnings: true },
       includeAssets: [
+        "offline.html",
         "favicon.svg",
         "apple-touch-icon.png",
         "icons/icon-72.png",
@@ -87,15 +89,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,webp,woff,woff2}"],
+        // Get the current HTML from Vercel on each navigation. Assets are content-hashed.
+        globPatterns: ["icons/*.png"],
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
         navigateFallback: null,
         offlineGoogleAnalytics: false,
-        // ✅ REMOVED additionalManifestEntries — it was causing duplicate
-        // cache entries for /offline.html and conflicting with Workbox's
-        // auto-generated revision hash for the same file.
         importScripts: ["/clear-private.js"],
         runtimeCaching: [
           { urlPattern: ({ url }) => url.pathname.startsWith("/api/"), handler: "NetworkOnly" },

@@ -223,7 +223,7 @@ const sanitizeUser = (user) => ({
   role: user.role,
   isDemo: user.isDemo,
   avatar: user.avatar,
-  dietPreference: user.dietPreference || "veg",
+  dietPreference: user.dietPreference ?? null,
   isOnboarded: Boolean(user.isOnboarded),
   hasPassword: Boolean(user.passwordHash),
   createdAt: user.createdAt,
@@ -278,7 +278,10 @@ export const register = async (req, res, next) => {
     const name = String(req.body?.name || "").trim();
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password || "");
-    const dietPreference = String(req.body?.dietPreference || "veg") === "non-veg" ? "non-veg" : "veg";
+    const dietPreference = req.body?.dietPreference ?? undefined;
+    if (dietPreference !== undefined && !["veg","non-veg"].includes(dietPreference)) {
+      return res.status(400).json({message:"Invalid diet preference."});
+    }
 
     if (
       typeof req.body?.password !== "string" ||
@@ -398,7 +401,6 @@ export const firebaseAuth = async (req, res, next) => {
         role: "customer",
         firebaseUid,
         avatar,
-        dietPreference: "veg",
       });
       user = await User.findById(user._id).select("+refreshToken");
       await recordActivity(user._id, "register", "Registered with Google.");

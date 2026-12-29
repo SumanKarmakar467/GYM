@@ -1,4 +1,5 @@
-﻿import { createContext, useContext, useRef, useState, useEffect } from "react";
+import {reply} from "./stream";
+import { createContext, useContext, useRef, useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import api from "../../api/api";
@@ -111,12 +112,13 @@ export default function Forge({ user, children }) {
     role = user.role,
     path = "/" + role + "/forge",
     q = useQuery({
-      queryKey: [user.id, "forge"],
-      queryFn: async () => (await api.get(path)).data,
+      queryKey: [user.id, user.gymId, role, "forge"],
+      queryFn: async ({signal}) => (await api.get(path,{signal})).data,
       enabled: !user.isDemo,
       refetchInterval: 60000,
       retry: false,
     });
+  const [partial, setPartial] = useState("");
   const [msgs, update] = useState([]),
     [text, type] = useState(""),
     [draft, set] = useState(null),
@@ -129,7 +131,7 @@ export default function Forge({ user, children }) {
   useEffect(() => () => controller.current?.abort(), []);
   useEffect(() => {
     scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [msgs, busy]);
+  }, [msgs, busy, partial]);
   async function run(fn) {
     if (busy) return;
     wait(true);
@@ -174,8 +176,10 @@ export default function Forge({ user, children }) {
       );
     if (action) return open(action);
     run(async (signal) => {
-      const result = await send("chat", { question }, signal);
-      if (!signal.aborted) say(result.answer);
+      try {
+        const answer=await reply(path,question,signal,setPartial);
+        if(!signal.aborted)say(answer);
+      } finally {setPartial("")}
     });
   }
   const ids =
@@ -267,7 +271,7 @@ export default function Forge({ user, children }) {
               {m.message}
             </div>
           ))}
-          {busy && <p>Working…</p>}
+          {busy && <div className="chat-bubble">{partial || "Working..."} {partial && <button onClick={()=>controller.current?.abort()}>Stop</button>}</div>}
         </div>
         {draft ? (
           <div className="chat-draft-card">

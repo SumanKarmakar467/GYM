@@ -1,4 +1,5 @@
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
+const useBrowserLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 import { Link, useLocation } from "react-router-dom";
 import PublicShell, {
   Icon,
@@ -250,7 +251,7 @@ function HowItWorks() {
 function Home() {
   const { key, hash } = useLocation();
   const { paused } = useMotion();
-  useLayoutEffect(() => {
+  useBrowserLayout(() => {
     const frame = requestAnimationFrame(() => {
       const id = hash.slice(1) || "home",
         track = document.getElementById("home"),

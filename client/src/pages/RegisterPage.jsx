@@ -39,7 +39,6 @@ const RegisterPage = () => {
     email: "",
     mobile: "",
     confirmMobile: "",
-    dietPreference: "veg",
     password: "",
     confirmPassword: "",
   });
@@ -101,7 +100,6 @@ const RegisterPage = () => {
         name,
         email,
         mobile,
-        dietPreference: form.dietPreference,
         password,
       });
       finishWelcome("/verify");
@@ -317,17 +315,6 @@ const RegisterPage = () => {
                       {showConfirmPassword ? "Hide" : "Show"}
                     </button>
                   </div>
-                </div>
-                <div className="full">
-                  <label htmlFor="dietPreference">Diet preference</label>
-                  <select
-                    id="dietPreference"
-                    required
-                    {...field("dietPreference")}
-                  >
-                    <option value="veg">Vegetarian</option>
-                    <option value="non-veg">Non-vegetarian</option>
-                  </select>
                 </div>
               </div>
               <button

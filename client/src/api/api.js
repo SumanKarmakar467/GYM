@@ -23,6 +23,7 @@ const api = axios.create({
   baseURL: normalizeApiBaseUrl(),
   headers: { "X-GymForge": "1" },
   withCredentials: true,
+  timeout: 30000,
 });
 
 if (import.meta.env.DEV && import.meta.env.VITE_LOCAL_ROLE_EMAILS) {

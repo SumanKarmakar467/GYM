@@ -14,6 +14,7 @@ export const AuthProvider = ({ children }) => {
     if (next?.id) api.defaults.headers.common["X-GymForge-User"] = next.id;
     else delete api.defaults.headers.common["X-GymForge-User"];
     if (!next || user?.id !== next?.id) {
+      if(user?.id && !next)sessionStorage.removeItem("plan-job:"+user.id);
       queryClient.clear();
       if (window.caches)
         for (const key of ["auth-cache", "workout-cache", "todos-cache"])
@@ -41,7 +42,7 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   const refreshUser = async () => {
-    const { data } = await api.get("/auth/me", { skipAuthRedirect: true });
+    const { data } = await queryClient.fetchQuery({queryKey:["auth","me"],staleTime:0,gcTime:0,retry:false,queryFn:({signal})=>api.get("/auth/me",{skipAuthRedirect:true,signal})});
     setDeadline(data.expiresAt);
     setUser(data.user);
     return data.user;
@@ -61,14 +62,12 @@ export const AuthProvider = ({ children }) => {
     email,
     password,
     mobile,
-    dietPreference,
   }) => {
     const { data } = await api.post("/auth/register", {
       name,
       email,
       password,
       mobile,
-      dietPreference,
     });
     return data;
   };

@@ -1,3 +1,4 @@
+import Pending from "./Pending";
 import { getPostAuthRoute } from "../utils/authRoute";
 import { Navigate, useLocation } from "react-router-dom";
 import useAuth from "../hooks/useAuth";
@@ -6,13 +7,7 @@ const ProtectedRoute = ({ children, role = "customer" }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
 
-  if (loading) {
-    return (
-      <div className="grid min-h-screen place-items-center text-lg text-textSecondary">
-        Loading your training vault...
-      </div>
-    );
-  }
+  if (loading) return <Pending label="Checking your session"/>;
 
   if (!user) {
     sessionStorage.setItem("redirected", "1");

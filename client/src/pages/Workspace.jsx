@@ -5,7 +5,7 @@ import Forge, {
   ActivityFeed,
   PhoneSettings,
 } from "../components/crimson/Forge";
-import Workouts from "../components/crimson/Workouts";
+const Workouts = lazy(() => import("../components/crimson/Workouts"));
 import { useEffect, useRef } from "react";
 import { useState, lazy } from "react";
 import { NavLink, useLocation, Navigate } from "react-router-dom";
@@ -220,8 +220,8 @@ export default function Workspace({ role, legacy }) {
       owner: OwnerLayout,
     }[role];
   const query = useQuery({
-    queryKey: [user.id, role, month],
-    queryFn: () => api("dashboard" + (month ? "?month=" + month : "")),
+    queryKey: [user.id, role, month, user.gymId],
+    queryFn: ({signal}) => api(role==="customer" ? "dashboard?view=summary" : "dashboard" + (month ? "?month=" + month : ""), "get", undefined, signal),
     refetchInterval: 60000,
     retry: 1,
     enabled: !user.isDemo,
@@ -252,6 +252,7 @@ export default function Workspace({ role, legacy }) {
       <Forge key={user.id} user={user}>
         <Shell role={role} page={page} data={query.data}>
           <div key={[page, record, mode].join("/")}>
+            {query.data && query.isError && <p role="alert">Showing saved data. <button onClick={()=>query.refetch()}>Retry</button></p>}
             {page === "profile" && <PhoneSettings />}
             {page === "notifications" && <ActivityFeed />}
             {Legacy &&

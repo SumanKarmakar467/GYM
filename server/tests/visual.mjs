@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const dist = fileURLToPath(new URL("../../client/dist/", import.meta.url));
 const app = express();
 app.use(express.static(dist));
-app.get("*", (req, res) => res.sendFile(dist + "index.html"));
+app.get("*", (req, res) => res.sendFile(dist + (["/login","/register"].includes(req.path)?req.path.slice(1):"spa")+".html"));
 const server = app.listen(0, "127.0.0.1");
 await new Promise((resolve) => server.once("listening", resolve));
 const url = "http://127.0.0.1:" + server.address().port;

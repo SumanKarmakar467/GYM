@@ -1,4 +1,6 @@
-﻿import { useState, useRef } from "react";
+import Pending from "../components/Pending";
+import IntakePhoto, { ImageOptionCard } from "../components/crimson/IntakePhoto";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import api from "../api/api";
@@ -26,13 +28,14 @@ export default function Onboarding() {
   const { user } = useAuth();
   const q = useQuery({
     queryKey: ["intake", user.id],
-    queryFn: async () => (await api.get("/onboarding/me")).data,
+    queryFn: async ({ signal }) =>
+      (await api.get("/onboarding/me", { signal })).data,
     retry: false,
   });
   return (
     <Steel role="onboarding">
       {q.isPending ? (
-        <p>Loading profile…</p>
+        <Pending label="Loading profile" />
       ) : q.isError ? (
         <button onClick={() => q.refetch()}>Retry loading profile</button>
       ) : (
@@ -50,6 +53,57 @@ function Wizard({ profile: r }) {
   const [stage, go] = useState(0),
     [error, fail] = useState(""),
     [busy, setBusy] = useState(false);
+  const storage = "plan-job:" + user.id;
+  const [job, setJob] = useState(() => sessionStorage.getItem(storage));
+  const [status, setStatus] = useState("accepted");
+  useEffect(() => {
+    if (!job) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer,
+      delay = 800,
+      failures = 0;
+    async function check() {
+      try {
+        const { data } = await api.get("/workout/jobs/" + job, {
+          signal,
+          timeout: 8000,
+        });
+        if (signal.aborted) return;
+        setStatus(data.status);
+        if (data.status === "completed") {
+          await refreshUser();
+          if (signal.aborted) return;
+          sessionStorage.removeItem(storage);
+          client.invalidateQueries();
+          nav("/customer/dashboard", { replace: true });
+          return;
+        }
+        if (["failed", "unknown"].includes(data.status))
+          throw Error("terminal");
+        failures = 0;
+      } catch (e) {
+        if (signal.aborted) return;
+        if (e.message === "terminal" || e.response?.status === 404) {
+          sessionStorage.removeItem(storage);
+          request.current = null;
+          setJob(null);
+          fail(
+            "Plan generation failed or expired. Review your answers and retry.",
+          );
+          return;
+        }
+        if (++failures >= 3) setStatus("reconnecting");
+      }
+      delay = Math.min(6000, delay * 1.5);
+      timer = setTimeout(check, delay);
+    }
+    check();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [job]);
   const [f, set] = useState({
     age: r.age ?? "",
     height: r.heightCm ?? "",
@@ -59,7 +113,10 @@ function Wizard({ profile: r }) {
     avatar: r.guideAvatar || "",
     experience: r.experienceLevel?.toLowerCase() || "",
     physique: Object.keys(goals).find((k) => goals[k] === r.goal) || "",
-    diet: r.dietPreference || user.dietPreference || "veg",
+    diet:
+      [r.dietPreference, user.dietPreference].find((value) =>
+        ["veg", "non-veg"].includes(value),
+      ) || "",
     duration: r.durationMonths
       ? [4, 12, 24].includes(r.durationMonths)
         ? String(r.durationMonths)
@@ -119,16 +176,8 @@ function Wizard({ profile: r }) {
     return (
       <div className={"onboard-options " + (k === "experience" ? "three" : "")}>
         {items.map(([v, label, desc]) => (
-          <button
-            key={v}
-            type="button"
-            className={"onboard-option " + (f[k] === v ? "selected" : "")}
-            aria-pressed={f[k] === v}
-            onClick={() => update({ [k]: v })}
-          >
-            <strong>{label}</strong>
-            <small>{desc}</small>
-          </button>
+          <ImageOptionCard key={v} name={v} label={label} description={desc}
+            selected={f[k]===v} onSelect={()=>update({[k]:v})} />
         ))}
       </div>
     );
@@ -189,11 +238,17 @@ function Wizard({ profile: r }) {
         durationMonths: +(f.duration === "custom" ? f.custom : f.duration),
         environment: f.place,
       });
-      await api.post(
-        "/workout/generate",
+      const response = await api.post(
+        "/workout/jobs",
         { useProfile: true, requestId: request.current },
         { timeout: 120000 },
       );
+      if (response.status === 202) {
+        sessionStorage.setItem(storage, response.data.jobId);
+        setStatus("accepted");
+        setJob(response.data.jobId);
+        return;
+      }
       await refreshUser();
       client.invalidateQueries();
       nav("/customer/dashboard", { replace: true });
@@ -219,7 +274,8 @@ function Wizard({ profile: r }) {
           <MotionToggle />
         </div>
       </div>
-      <div className="onboard-shell" inert={busy ? "" : undefined}>
+      {job && <p role="status">Workout plan &middot; {status}</p>}
+      <div className="onboard-shell" inert={busy || job ? "" : undefined}>
         <aside className="onboard-story">
           <div className="eyebrow">
             <span className="mini-line" /> PERSONAL TRAINING
@@ -267,6 +323,7 @@ function Wizard({ profile: r }) {
             <div id="onboardFields" key={stage}>
               <h2>{titles[stage][0]}</h2>
               <p className="onboard-intro">{titles[stage][1]}</p>
+              {stage === 0 && <IntakePhoto name="stats" />}
               {stage === 0 && (
                 <div className="onboard-field-grid">
                   <div>

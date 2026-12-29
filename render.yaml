@@ -10,7 +10,7 @@ services:
       - key: REDIS_URL
         sync: false
       - key: OTP_HMAC_SECRET
-        sync: false
+        generateValue: true
       - key: SMTP_URL
         sync: false
       - key: SMTP_FROM

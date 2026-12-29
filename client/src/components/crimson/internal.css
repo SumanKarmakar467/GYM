@@ -167,7 +167,7 @@
   z-index: -1;
   background:
     linear-gradient(100deg, #090a0cd9, #100b0f57),
-    url("assets/gym.png") 73% center/cover;
+    url("assets/gym-1280.webp") 73% center/cover;
   opacity: 0.78;
 }
 .steel .onboard-story h1 {
@@ -1743,3 +1743,19 @@
 .steel .chat-dialog[open]{overflow:auto}.steel .day-card[aria-current=date]{border-color:#ef4a43}.steel .workspace-topbar.gf-head{padding-block:0}.steel .workspace-profile strong{max-width:150px;overflow-wrap:anywhere}.steel .workspace-nav-link{text-transform:capitalize}.steel .chat-draft-card select{color-scheme:dark}.steel .legacy .gf-content{overflow-x:auto}.steel .legacy .forge-title:has(input){display:flex}.steel .workspace-sidebar{overscroll-behavior:contain}
 
 .steel .gf-head div{flex:initial}.steel .gf-head span{max-width:none}.steel .workspace-top-left strong{text-transform:capitalize}.steel .onboard-top .workspace-brand small{display:none}.steel .onboard-top .workspace-brand{margin:0;padding:0}.steel .onboard-view{padding-bottom:74px}.steel .workspace-grid .metric-card,.steel .workspace-stack .workspace-card{margin-bottom:0}.steel .workspace-main .workspace-content{padding-bottom:105px}.steel .chat-dialog .chat-draft-card{overflow:auto;flex-shrink:0}.steel .workspace-card input[type=checkbox]{width:auto}
+
+.steel .intake-photo {display:block; overflow:hidden; border-radius:6px; background:linear-gradient(125deg,#26272b,#251417); width:100%; aspect-ratio:16/9}
+.steel .intake-photo.stats {width:min(100%,240px);margin:0 auto 16px}
+.steel .intake-photo img {display:block;width:100%;height:100%;object-fit:cover}
+.steel .onboard-option {padding:10px; min-width:0; overflow-wrap:anywhere}
+.steel .onboard-option::after {background:#131519; width:19px;height:19px;display:grid;place-items:center;color:white}
+.steel .onboard-option.selected::after {content:"\2713";box-shadow:none;background:#be2721}
+.steel .onboard-option:focus-visible {outline:2px solid white;outline-offset:3px}
+@media(min-width:1100px){
+ .steel .onboard-option:not(.three *) {display:grid;grid-template-columns:36% 1fr;align-content:center;align-items:center}
+ .steel .onboard-option .intake-photo {grid-row:span 2}
+}
+@media(prefers-reduced-motion:no-preference) and (hover:hover){
+ .steel .intake-photo img {transition:transform .25s}
+ .steel .onboard-option:hover img {transform:scale(1.04)}
+}

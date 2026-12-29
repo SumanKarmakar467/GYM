@@ -154,7 +154,7 @@ const generateWorkoutPlan = async (profile) => {
   }
 
   try {
-    const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+    const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 25000, maxRetries: 0 });
     const prompt = buildPrompt(profile);
 
     const firstTryText = await callClaude(anthropic, prompt);

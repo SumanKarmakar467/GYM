@@ -28,6 +28,12 @@ Run `npm test` and `npm run lint` in server. The suite starts an isolated single
 
 ## Deployment checklist
 
+Run `npm run check:env` from server with the target environment loaded. It checks production configuration without contacting providers or displaying values. A successful check does not establish connectivity.
+
+- For an existing Render service, set missing values directly in Environment. Blueprint updates skip new `sync: false` settings. Set FRONTEND_URL to the exact production HTTPS origin. Use a Redis connection URI for REDIS_URL, a verified sender for SMTP_FROM and the provider's SMTP connection URI for SMTP_URL. URL-encode credentials. Render Free blocks outbound ports 25, 465 and 587. Use STARTTLS on port 2525 if supported by your provider. The Blueprint generates OTP_HMAC_SECRET when absent. For an independently managed service generate a separate random secret of at least 32 characters and share it across replicas. Preserve existing JWT and MongoDB values.
+- Use /api/health/ready for Render's health check. A 404 suggests the wrong release or API host. A 503 indicates one or more dependency checks failed. Require 200 and a controlled login test before rollout.
+- In Vercel, check the production domain, deployed commit, client root and VITE_API_URL. Open the production alias instead of a branch or immutable deployment URL. If a clean Chrome profile shows the current UI, close old tabs and unregister the stale worker for this origin under DevTools > Application > Service Workers, then reload.
+
 - Back up and rehearse on staging. Review previously tracked legacy server/.local-db files and Git history as sensitive. Never publish them as static content. Rotate any exposed credentials and invalidate old sessions. The application ignores that directory.
 - Render uses render.yaml with server as the root and npm start. Provision shared secrets and readiness checks first. Set secrets in the provider. Use NODE_ENV=production, DISABLE_LOCAL_DB_FALLBACK=true, ALLOW_PRODUCTION_LOCAL_DB_FALLBACK=false, ENABLE_DEMO_LOGIN=false and RETRY_MONGO=true. Restrict Atlas network access to authorized egress addresses. Use a dedicated least-privilege database user with index creation privileges during provisioning.
 - On Vercel select client as root, Vite, npm run build and dist. client/vercel.json provides SPA rewrites and service worker headers. Set VITE_API_URL to the HTTPS API URL ending in /api before building. Production defaults to /api and requires an actual reverse proxy if left relative. The checked-in SPA rewrite alone does not proxy requests.
@@ -37,3 +43,5 @@ Run `npm test` and `npm run lint` in server. The suite starts an isolated single
 ## Isolated demo
 
 V3 authentication requires MongoDB even for development. The legacy file-based demo cannot provide shared OTP sessions. Only a development process with no MONGO_URI and DISABLE_LOCAL_DB_FALLBACK=false can use server/.dev-db. Use ENABLE_DEMO_LOGIN=true and VITE_ENABLE_DEMO_LOGIN=true only for a disposable local demo. Legacy customer tools can use that mode. Gym workspaces and all financial operations require MongoDB. Never put real personal data in the demo.
+
+See [V4 performance checks and release gates](docs/V4-PERFORMANCE.md) before deploying.

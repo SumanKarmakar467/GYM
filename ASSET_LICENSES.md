@@ -22,3 +22,7 @@ Space Grotesk, Manrope and JetBrains Mono are distributed through their respecti
 - Local summit.webp and summit-mobile.webp under client/public/images are original OpenAI image generation output based on the user’s four-panel composition sheet. The mobile version is a compressed center crop. No external stock asset, attribution requirement or remote runtime URL was introduced. The reference sheet and linked site are not distributed.
 - The local facets.webp, network.webp, dumbbell and panel posters are renders of the project’s own Three.js scenes. Valley.js creates the terrain, woven normal and roughness texture, contours and light paths procedurally using Three.js ImprovedNoise. Three.js and its addons are MIT licensed. Keep the upstream license with distributions.
 - Font licenses are shipped in client/public as manrope-LICENSE.txt, space-grotesk-LICENSE.txt and jetbrains-mono-LICENSE.txt.
+
+## V4 onboarding
+
+The twenty-photo sheet in client/art/intake.png was generated for this project using OpenAI image generation. The gym option and responsive background derivatives use the supplied Crimson Steel gym and athlete originals under their existing terms. Rebuild derivatives with node scripts/intake.mjs from client. The Inter Latin variable font is served locally under the SIL Open Font License in client/public/inter-LICENSE.txt.

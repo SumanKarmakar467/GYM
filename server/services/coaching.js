@@ -179,21 +179,38 @@ export function savePlan({ body: b, user, customer, today }) {
     return plan;
   });
 }
-export async function fitness(customer, gymId, trainer) {
+export async function planLibrary({user, query}){
+  const page=num(Number(query.page??1),1,100000);
+  const limit=num(Number(query.limit??10),1,25);
+  const filter={userId:user._id,status:{$ne:"draft"},$or:[{gymId:user.gymId||null},{gymId:null,source:{$ne:"trainer"}}]};
+  const [items,total]=await Promise.all([
+    WorkoutPlan.find(filter).select("planName source version status goal effectiveFrom trainerNotes").sort({createdAt:-1,_id:-1}).skip((page-1)*limit).limit(limit).maxTimeMS(3000).lean(),
+    WorkoutPlan.countDocuments(filter).maxTimeMS(3000)
+  ]);
+  return {items,page,limit,total,hasMore:page*limit<total};
+}
+export async function planWeeks({user,params,query}){
+  const page=num(Number(query.page??1),1,1000);
+  const plan=await WorkoutPlan.findOne({_id:id(params.id),userId:user._id,status:{$ne:"draft"},$or:[{gymId:user.gymId||null},{gymId:null,source:{$ne:"trainer"}}]})
+    .select({_id:1,planName:1,weeks:{$slice:[(page-1)*8,9]}}).lean();
+  check(plan,"Plan unavailable",404);
+  return {items:plan.weeks.slice(0,8),page,hasMore:plan.weeks.length>8};
+}
+export async function fitness(customer, gymId, trainer, summary=false) {
   const customerId = customer._id,
     userId = customerId;
-  const plans = await WorkoutPlan.find({
+  const [plans,feedback] = await Promise.all([summary ? currentPlan(customer).then(plan=>plan?[plan]:[]) : WorkoutPlan.find({
     userId,
     ...(trainer ? { gymId, assignedTrainerId: trainer._id } : { status: { $ne: "draft" } }),
   })
     .sort({ createdAt: -1 })
-    .lean();
-  const feedback = await Notification.find({
+    .lean(),
+    Notification.find({
     customerId,
     event: { $regex: "^feedback:" + (trainer ? trainer._id + ":" : "") },
   })
     .sort({ _id: -1 })
-    .lean();
+    .lean()]);
   if (trainer && !customer.shareFitness)
     return { customer: { _id: customer._id, name: customer.name, shareFitness: false }, plans, feedback };
   const [profile, steps, weights, logs, attendance, personal] = await Promise.all([

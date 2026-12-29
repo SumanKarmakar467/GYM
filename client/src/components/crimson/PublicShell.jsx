@@ -1,6 +1,6 @@
 import {
   useState,
-  useLayoutEffect,
+  useLayoutEffect, useEffect,
   useRef,
   createContext,
   useContext,
@@ -9,6 +9,7 @@ import { Link, useLocation } from "react-router-dom";
 import { createScene } from "./scene";
 import world from "./world";
 import "./style.css";
+const useBrowserLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const Motion = createContext(null);
 export const useMotion = () => useContext(Motion);
 export function Icon({ role }) {
@@ -149,9 +150,10 @@ export default function PublicShell({ children, effects }) {
   const root = useRef(null),
     scene = useRef(null);
   const [paused, setPaused] = useState(
-    () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
-  useLayoutEffect(() => {
+  useBrowserLayout(() => {
+    document.getElementById("public-preview")?.remove();
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => setPaused(media.matches);
     media.addEventListener("change", sync);
@@ -165,7 +167,7 @@ export default function PublicShell({ children, effects }) {
       scope.dispose();
     };
   }, [effects]);
-  useLayoutEffect(() => {
+  useBrowserLayout(() => {
     scene.current.paused = paused;
     root.current.classList.toggle("motion-paused", paused);
     root.current.dispatchEvent(new Event("gym:motion"));

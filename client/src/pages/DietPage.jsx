@@ -91,7 +91,7 @@ const DietPage = () => {
           <>
             <section className="mt-5 grid gap-4 md:grid-cols-3">
               <TargetCard title="Body Goal" value={diet.profile.bodyGoal} caption={`${diet.profile.weightKg}kg bodyweight`} />
-              <TargetCard title="Diet Type" value={diet.profile.dietPreference === "non-veg" ? "Non-Veg" : "Veg"} caption="Chosen during registration/onboarding" />
+              <TargetCard title="Diet Type" value={diet.profile.dietPreference === "non-veg" ? "Non-Veg" : "Veg"} caption="Chosen during onboarding" />
               <TargetCard title="Today" value={`${diet.today.percent}%`} caption={`${diet.today.completed}/${diet.today.total} meals maintained`} tone={diet.today.percent === 100 ? "green" : diet.today.percent === 0 ? "red" : "orange"} />
             </section>
 
@@ -111,7 +111,7 @@ const DietPage = () => {
                   >
                     <div className="relative h-56 overflow-hidden">
                       <img
-                        src={food.image}
+                        width="640" height="360" decoding="async" src={food.image}
                         alt={`${food.name} nutrition food`}
                         loading="lazy"
                         className="h-full w-full object-cover transition duration-700 group-hover:scale-110"

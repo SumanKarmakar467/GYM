@@ -25,6 +25,21 @@ const configureMongoSrvDns = () => {
   dns.setServers(configuredServers.length > 0 ? configuredServers : ["1.1.1.1", "8.8.8.8"]);
 };
 
+export function poolOptions(env = process.env) {
+  function integer(name, fallback, min, max) {
+    const n = Number(env[name] ?? fallback);
+    if (!Number.isInteger(n) || n < min || n > max) throw Error("Invalid " + name);
+    return n;
+  }
+  const maxPoolSize = integer("MONGO_POOL_MAX", 15, 1, 100);
+  return {
+    maxPoolSize, minPoolSize: integer("MONGO_POOL_MIN", 0, 0, maxPoolSize),
+    maxIdleTimeMS: 60000, maxConnecting: 2, connectTimeoutMS: 5000,
+    waitQueueTimeoutMS: integer("MONGO_WAIT_MS", 3000, 100, 15000),
+    socketTimeoutMS: integer("MONGO_SOCKET_MS", 30000, 5000, 120000),
+  };
+}
+
 const connectDB = async () => {
   if (!process.env.MONGO_URI) {
     throw new Error("MONGO_URI is required");
@@ -40,6 +55,7 @@ const connectDB = async () => {
   await mongoose.connect(process.env.MONGO_URI, {
     ...(dbName ? { dbName } : {}),
     serverSelectionTimeoutMS: 5000,
+    ...poolOptions(),
   });
   const hello = await mongoose.connection.db.admin().command({ hello: 1 });
   if (!hello.setName && hello.msg !== "isdbgrid") {

@@ -25,7 +25,8 @@ const onboardingProfileSchema = new mongoose.Schema(
     },
     environment: { type: String, enum: ["gym", "home","mixed"], required: true },
     durationWeeks: { type: Number, min:1,max:522, required: true },
-    dietPreference: { type: String, enum: ["veg", "non-veg"], default: "veg" },
+    planRevision: Number,
+    dietPreference: { type: String, enum: ["veg", "non-veg"] },
   },
   { timestamps: true, versionKey: false },
 );

@@ -1,4 +1,8 @@
 # Include in http after substituting only the six edge.env variables
+map $sent_http_content_type $html_cache {
+ default "";
+ ~^text/html "no-store";
+}
 limit_req_zone $binary_remote_addr zone=forge_ip:10m rate=20r/s;
 upstream gymforge {
  least_conn;
@@ -18,12 +22,21 @@ server {
  ssl_certificate_key ${TLS_KEY};
  ssl_protocols TLSv1.2 TLSv1.3;
  root ${CLIENT_DIST};
+ gzip on;
+ gzip_vary on;
+ gzip_min_length 1024;
+ gzip_types text/css application/javascript image/svg+xml;
+ location = /login { try_files /login.html =404; }
+ location = /register { try_files /register.html =404; }
  client_max_body_size 10m;
+ add_header Cache-Control $html_cache always;
  add_header Strict-Transport-Security "max-age=86400" always;
  add_header X-Content-Type-Options nosniff always;
  add_header Referrer-Policy no-referrer always;
  add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob: https:; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; frame-src https://*.firebaseapp.com https://accounts.google.com; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com" always;
  location ~ ^/api(?:/|$) {
+  gzip off;
+  proxy_buffering off;
   access_log off;
   limit_req zone=forge_ip burst=60 nodelay;
   limit_req_status 429;
@@ -60,6 +73,6 @@ server {
   proxy_next_upstream_tries 2;
   proxy_intercept_errors off;
  }
- location /assets/ { try_files $uri =404; }
- location / { try_files $uri $uri/ /index.html; }
+ location /assets/ { expires 365d; try_files $uri =404; }
+ location / { try_files $uri $uri/ /spa.html; }
 }

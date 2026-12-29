@@ -10,18 +10,31 @@ import {
   Clock,
   TrendingUp,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { ResponsiveContainer, BarChart, Bar, XAxis, Tooltip, LineChart, Line, YAxis } from "recharts";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  Tooltip,
+  LineChart,
+  Line,
+  YAxis,
+} from "recharts";
 export const label = (s) =>
   s
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replaceAll("-", " ")
     .replaceAll("_", " ");
 export const money = (n, currency = "INR") =>
-  new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(n / 100);
+  new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(
+    n / 100,
+  );
 export const day = (value, tz = "Asia/Kolkata") =>
-  value ? new Intl.DateTimeFormat("sv-SE", { timeZone: tz }).format(new Date(value)) : "";
+  value
+    ? new Intl.DateTimeFormat("sv-SE", { timeZone: tz }).format(new Date(value))
+    : "";
 const symbols = {
   registered: Users,
   assigned: Users,
@@ -61,43 +74,68 @@ export const Panel = ({ title, children }) => (
     {children}
   </section>
 );
-export const StatusIndicator = ({ value }) => <span className={"gf-status " + value}>{label(value)}</span>;
-export const EmptyState = ({ children }) => <p className="gf-empty">{children || "No records yet."}</p>;
+export const StatusIndicator = ({ value }) => (
+  <span className={"gf-status " + value}>{label(value)}</span>
+);
+export const EmptyState = ({ children }) => (
+  <p className="gf-empty">{children || "No records yet."}</p>
+);
 export const ErrorState = ({ error, retry }) => (
   <div role="alert" className="gf-panel">
-    {error.response?.data?.message || "Unable to reach GymForge."} <button onClick={retry}>Retry</button>
+    {error.response?.data?.message || "Unable to reach GymForge."}{" "}
+    <button onClick={retry}>Retry</button>
   </div>
 );
-export const SkeletonLoader = () => (
-  <div className="gf-skeleton" role="status">
-    <span className="sr-only">Loading records…</span>
-    {[1, 2, 3, 4].map((i) => (
-      <div key={i} />
-    ))}
-  </div>
+export { default as SkeletonLoader } from "./Pending";
+export const SearchInput = ({ onChange }) => {
+  const timer = useRef();
+  useEffect(() => () => clearTimeout(timer.current), []);
+  function search(value, immediate = false) {
+    clearTimeout(timer.current);
+    const term = value.trim().replace(/\s+/g, " ");
+    if (!term || immediate) onChange(term);
+    else timer.current = setTimeout(() => onChange(term), 300);
+  }
+  return (
+    <label className="gf-search">
+      <Search size={16} />
+      <input
+        type="search"
+        aria-label="Search records"
+        placeholder="Search records"
+        maxLength={80}
+        onChange={(e) => search(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            search(e.currentTarget.value, true);
+          }
+        }}
+      />
+    </label>
+  );
+};
+export const FilterBar = ({ children }) => (
+  <div className="gf-controls">{children}</div>
 );
-export const SearchInput = ({ onChange }) => (
-  <label className="gf-search">
-    <Search size={16} />
-    <input
-      type="search"
-      aria-label="Search records"
-      placeholder="Search records"
-      onChange={(e) => onChange(e.target.value)}
-    />
-  </label>
-);
-export const FilterBar = ({ children }) => <div className="gf-controls">{children}</div>;
 export const ConfirmDialog = (message) => window.confirm(message);
 export function Pagination({ page, setPage, count }) {
   return (
     count > 1 && (
       <FilterBar>
-        <button aria-label="Previous" disabled={page <= 0} onClick={() => setPage(page - 1)}>
+        <button
+          aria-label="Previous"
+          disabled={page <= 0}
+          onClick={() => setPage(page - 1)}
+        >
           <ChevronLeft />
         </button>
         {page + 1} / {count}
-        <button aria-label="Next" disabled={page >= count - 1} onClick={() => setPage(page + 1)}>
+        <button
+          aria-label="Next"
+          disabled={page >= count - 1}
+          onClick={() => setPage(page + 1)}
+        >
           <ChevronRight />
         </button>
       </FilterBar>
@@ -110,14 +148,28 @@ export function DataTable({ rows, columns }) {
     [desc, setDesc] = useState(false),
     [index, setPage] = useState(0);
   const keys = Object.keys(columns);
-  const read = (r, k) => (typeof columns[k] === "function" ? columns[k](r) : r[columns[k] || k]);
-  const plain = (r, k) => String(read(r, k)?.props?.value ?? read(r, k)?.props?.children ?? read(r, k) ?? "");
+  const read = (r, k) =>
+    typeof columns[k] === "function" ? columns[k](r) : r[columns[k] || k];
+  const plain = (r, k) =>
+    String(
+      read(r, k)?.props?.value ??
+        read(r, k)?.props?.children ??
+        read(r, k) ??
+        "",
+    );
   const filtered = rows.filter(
-    (r) => !search || keys.some((k) => plain(r, k).toLowerCase().includes(search.toLowerCase())),
+    (r) =>
+      !search ||
+      keys.some((k) =>
+        plain(r, k).toLowerCase().includes(search.toLowerCase()),
+      ),
   );
   if (sort && keys.includes(sort))
     filtered.sort(
-      (a, b) => plain(a, sort).localeCompare(plain(b, sort), undefined, { numeric: true }) * (desc ? -1 : 1),
+      (a, b) =>
+        plain(a, sort).localeCompare(plain(b, sort), undefined, {
+          numeric: true,
+        }) * (desc ? -1 : 1),
     );
   const count = Math.ceil(filtered.length / 12),
     page = Math.max(0, Math.min(index, count - 1));
@@ -207,7 +259,8 @@ export function Form({ children, submit, action = "Save", reset = false }) {
         const form = e.currentTarget;
         const values = Object.fromEntries(new FormData(form));
         for (const el of form.elements) {
-          if (el.type === "number") values[el.name] = el.value === "" ? null : el.valueAsNumber;
+          if (el.type === "number")
+            values[el.name] = el.value === "" ? null : el.valueAsNumber;
           if (el.type === "checkbox") values[el.name] = el.checked;
         }
         setBusy(true);
@@ -232,14 +285,20 @@ export function Chart({ rows, line = false }) {
   return (
     <ResponsiveContainer width="100%" height={190}>
       <Graph data={rows}>
-        <XAxis dataKey="date" tick={{ fill: "var(--text-secondary)", fontSize: 11 }} />
+        <XAxis
+          dataKey="date"
+          tick={{ fill: "var(--text-secondary)", fontSize: 11 }}
+        />
         <YAxis
           width={54}
           domain={line ? ["auto", "auto"] : [0, "auto"]}
           tick={{ fill: "var(--text-secondary)", fontSize: 11 }}
         />
         <Tooltip
-          contentStyle={{ background: "var(--surface-primary)", borderColor: "var(--border-subtle)" }}
+          contentStyle={{
+            background: "var(--surface-primary)",
+            borderColor: "var(--border-subtle)",
+          }}
         />
         {line ? (
           <Line

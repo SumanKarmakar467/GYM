@@ -65,6 +65,7 @@ const workoutPlanSchema = new mongoose.Schema(
 
 workoutPlanSchema.index({ userId: 1, status: 1, source: 1 });
 workoutPlanSchema.index({userId:1,requestId:1},{unique:true,partialFilterExpression:{requestId:{$type:"string"}}});
+workoutPlanSchema.index({userId:1,createdAt:-1,_id:-1},{name:"plan_library_v4"});
 const WorkoutPlan = createHybridModel(mongoose.model("WorkoutPlan", workoutPlanSchema), "workout-plans", {
   weeks: [],
 });

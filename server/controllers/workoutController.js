@@ -178,6 +178,7 @@ const seedTodosFromPlan = async (userId, plan) => {
 export const generatePlan = async (req, res, next) => {
   try {
     const legacyProfile = await OnboardingProfile.findOne({ userId: req.user._id });
+    if(req.revision && req.revision!==legacyProfile?.updatedAt?.toISOString())return res.status(409).json({message:"Profile changed"});
     const steel=req.body?.useProfile===true && legacyProfile?.durationMonths;
  if(steel){if(!/^[a-f0-9-]{36}$/i.test(req.body.requestId||""))return res.status(400).json({message:"Invalid request ID"});const prior=await WorkoutPlan.findOne({userId:req.user._id,requestId:req.body.requestId});if(prior){if(!req.user.isOnboarded){req.user.isOnboarded=true;await req.user.save()}return res.json(prior)}}
  const preferences = steel?{goal:legacyProfile.goal,level:legacyProfile.experienceLevel,duration:steel+" months",equipment:legacyProfile.environment}:extractWorkoutPreferences(req.body, legacyProfile);
@@ -219,6 +220,10 @@ export const generatePlan = async (req, res, next) => {
     } else
       savedPlan = await tx(async (session) => {
         const userId = req.user._id;
+        if(req.revision){
+          const lock=await OnboardingProfile.updateOne({userId,updatedAt:new Date(req.revision)},{$inc:{planRevision:1}},{timestamps:false,session});
+          if(!lock.matchedCount)throw Error("Profile changed");
+        }
         const scope = { userId, source: { $ne: "trainer" }, status: { $nin: ["archived", "draft"] } };
         const old = await WorkoutPlan.distinct("_id", scope).session(session);
         await WorkoutPlan.updateMany(scope, { status: "archived" }, { session });

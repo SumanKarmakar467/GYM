@@ -181,7 +181,9 @@ export default function mount(scope) {
     fit();
   };
   cleanup(() => (img.onload = null));
-  img.src = new URL("./assets/athlete.png", import.meta.url).href;
+  img.src = innerWidth <= 640 ? new URL("./assets/athlete-640.webp", import.meta.url).href :
+    innerWidth > 1440 ? new URL("./assets/athlete-1920.webp", import.meta.url).href :
+    new URL("./assets/athlete-1280.webp", import.meta.url).href;
   function render(now) {
     if (!loaded || !shape || !visible || document.hidden) return;
     if (scope.paused ? lastFrame !== 0 : now - lastFrame < 32) return;

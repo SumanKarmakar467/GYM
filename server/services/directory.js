@@ -22,13 +22,14 @@ export async function directory({ user, query }) {
   const [items, total] = await Promise.all([
     User.find(filter)
       .select(user.role === "trainer" ? "name shareFitness" : "name email role joinedAt accountStatus")
-      .sort({ [sort]: direction, _id: 1 })
+      .sort({ [sort]: direction, _id: direction })
+      .maxTimeMS(2500)
       .skip((page - 1) * limit)
       .limit(limit)
       .lean(),
-    User.countDocuments(filter),
+    User.countDocuments(filter).maxTimeMS(2500),
   ]);
-  return { items, total, page, limit };
+  return { items, total, page, limit, hasMore: page * limit < total };
 }
 export async function auditHistory({ user, query }) {
   const page = num(Number(query.page || 1), 1, 100000);

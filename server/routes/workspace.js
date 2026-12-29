@@ -1,3 +1,4 @@
+import {streamChat} from "../services/chatStream.js";
 import {activity,ask,draft,dispatch,preferences as contact} from "../services/forge.js";
 import { directory } from "../services/directory.js";
 import { Router } from "express";
@@ -5,7 +6,7 @@ import protect from "../middleware/protect.js";
 import { authorizeRoles, requireGymAccess, requireTrainerAssignment } from "../middleware/access.js";
 import { handle } from "../controllers/workspace.js";
 import { overview, saveSteps, saveWeight, preferences } from "../services/customer.js";
-import { roster, fitness, saveTrainer, savePlan } from "../services/coaching.js";
+import { planLibrary, planWeeks, roster, fitness, saveTrainer, savePlan } from "../services/coaching.js";
 import {
   invite,
   editAccount,
@@ -27,6 +28,8 @@ function group(role) {
 }
 const customer = group("customer");
 customer.get("/dashboard", handle(overview));
+customer.get("/plans",handle(planLibrary));
+customer.get("/plans/:id/weeks",handle(planWeeks));
 customer.put("/steps", handle(saveSteps));
 customer.post("/weights", handle(saveWeight));
 customer.put("/preferences", handle(preferences));
@@ -70,7 +73,7 @@ owner.post("/payments", handle(recordPayment));
 owner.post("/attendance", handle(attendance));
 owner.put("/settings", handle(settings));
 for(const r of [customer,trainer,owner]){
-r.get("/forge",handle(activity));r.post("/forge/chat",handle(ask));r.post("/forge/contact",handle(contact))
+r.get("/forge",handle(activity));r.post("/forge/chat",(req,res,next)=>req.get("accept")?.includes("application/x-ndjson")?streamChat(req,res,next):handle(ask)(req,res,next));r.post("/forge/contact",handle(contact))
 r.post("/forge/draft",handle(draft));r.post("/forge/confirm",handle(req=>dispatch(req)))
 r.patch("/forge/read",handle(({user})=>Notification.updateMany({customerId:user._id,readAt:null},{readAt:new Date()})))
 }

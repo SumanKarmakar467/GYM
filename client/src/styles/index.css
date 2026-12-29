@@ -4210,3 +4210,10 @@ select:focus {
   from { opacity: 0; transform: translateY(24px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+.pending-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;width:min(92%,1100px);margin:6vh auto}
+.pending-grid span{display:block;border-radius:12px;min-height:112px;background:linear-gradient(100deg,#17181c,#26262c,#17181c);background-size:200% 100%}
+.pending-grid span:last-child{grid-column:1/-1;min-height:clamp(180px,35vh,400px)}
+.pending-grid.compact span{min-height:65px}
+@media(prefers-reduced-motion:no-preference){.pending-grid span{animation:pending-sheen 1.6s ease-in-out infinite alternate}}
+@keyframes pending-sheen{to{background-position:100% 0}}

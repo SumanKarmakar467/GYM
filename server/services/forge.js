@@ -1,3 +1,4 @@
+import {timed} from "./telemetry.js";
 import WorkoutPlan from "../models/WorkoutPlan.js";
 import { cached, keyed, redis } from "./shared.js";
 import { createHmac, randomUUID } from "node:crypto";
@@ -380,7 +381,7 @@ async function workoutNames(user, today) {
     );
   return names;
 }
-export async function ask({ user, body, today }) {
+export async function ask({ user, body, today, streamDelta, signal }) {
   check(process.env.ANTHROPIC_API_KEY, "Assistant is not configured.", 503);
   const question = str(body.question, 1200);
   check(
@@ -390,14 +391,14 @@ export async function ask({ user, body, today }) {
   const context = { role: user.role, today };
   if (user.role === "customer") {
     context.diet = user.dietPreference;
-    context.moves = await workoutNames(user, today);
-    context.membership = (
-      await Membership.find({ customerId: user._id, gymId: user.gymId }).lean()
-    ).map((m) => term(m, today).status);
-    context.completedLogs = await WorkoutLog.countDocuments({
-      customerId: user._id,
-      completed: true,
-    });
+    const [moves,memberships,logs]=await Promise.all([
+      workoutNames(user,today),
+      Membership.find({customerId:user._id,gymId:user.gymId}).lean(),
+      WorkoutLog.countDocuments({customerId:user._id,completed:true})
+    ]);
+    context.moves=moves;
+    context.membership=memberships.map(m=>term(m,today).status);
+    context.completedLogs=logs;
   }
   return cached(user, context, question, async (general) => {
     const client = new Anthropic({
@@ -405,7 +406,7 @@ export async function ask({ user, body, today }) {
       maxRetries: 0,
       timeout: 18000,
     });
-    const answer = await client.messages.create({
+    const params = {
       model: process.env.FORGE_MODEL || "claude-sonnet-4-20250514",
       max_tokens: 450,
       system:
@@ -419,7 +420,13 @@ export async function ask({ user, body, today }) {
           }),
         },
       ],
-    });
+    };
+    if(streamDelta){
+      const {collectText}=await import("./chatStream.js");
+      const events=await client.messages.create({...params,stream:true},{signal});
+      return timed("ai.stream",()=>collectText(events,streamDelta,signal));
+    }
+    const answer=await client.messages.create(params);
     return {
       answer: answer.content
         .filter((x) => x.type === "text")

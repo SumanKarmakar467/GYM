@@ -47,12 +47,12 @@ export default function WorkoutThreeViewer({
   const rear = !!regions[selected][4];
   const fallback = atlas ? (
       rear ? (
-        <img src="/images/fallbacks/anatomy-back.webp" alt="Latissimus dorsi on the anatomy model" />
+        <img loading="lazy" decoding="async" width="640" height="360" src="/images/fallbacks/anatomy-back.webp" alt="Latissimus dorsi on the anatomy model" />
       ) : (
-        <img src="/images/fallbacks/anatomy.webp" alt="Pectoralis major on the anatomy model" />
+        <img loading="lazy" decoding="async" width="640" height="360" src="/images/fallbacks/anatomy.webp" alt="Pectoralis major on the anatomy model" />
       )
     ) : ["lower", "arms", "hinge", "pull", "push", "shoulder", "cardio", "raise"].includes(type) ? (
-      <img src={"/images/fallbacks/lift-" + type + ".webp"} alt={exerciseName + " demonstration"} />
+      <img loading="lazy" decoding="async" width="640" height="360" src={"/images/fallbacks/lift-" + type + ".webp"} alt={exerciseName + " demonstration"} />
     ) : (
       <Diagram type={type} />
     ),

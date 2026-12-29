@@ -22,7 +22,13 @@ if (import.meta.env.DEV && "serviceWorker" in navigator) {
   }
 }
 
-const queryClient = new QueryClient();
+if (!["/","/login","/register"].includes(location.pathname)) document.getElementById("public-preview")?.remove();
+if(import.meta.env.VITE_ENABLE_RUM==="true" && !navigator.globalPrivacyControl && navigator.doNotTrack!=="1"){
+  addEventListener("load",()=>{
+    if(localStorage.getItem("gymforge:performance-consent")==="yes")import("./vitals").catch(()=>{});
+  },{once:true});
+}
+const queryClient = new QueryClient({defaultOptions:{queries:{staleTime:10000, retry:1, refetchOnWindowFocus:false}}});
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

@@ -1,3 +1,6 @@
+import {requestTrace,vitals} from "./services/telemetry.js";
+import {closeQueue} from "./services/planQueue.js";
+import { productionErrors } from "./config/production.js";
 import { redis, closeShared } from "./services/shared.js";
 import nodemailer from "nodemailer";
 import adminRoutes from "./routes/adminRoutes.js";
@@ -29,58 +32,9 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, ".env") });
 
 if (process.env.NODE_ENV === "production") {
-  const { OTP_HMAC_SECRET, SMTP_FROM, SMTP_URL, REDIS_URL, MONGO_URI } =
-    process.env;
-  if (
-    process.env.SESSION_TTL_SECONDS &&
-    process.env.SESSION_TTL_SECONDS !== "86400"
-  )
-    throw Error("Sessions are fixed at 24 hours");
-  if (
-    !MONGO_URI ||
-    !/^rediss?:\/\//.test(REDIS_URL) ||
-    !/^smtps?:\/\//.test(SMTP_URL) ||
-    !SMTP_FROM ||
-    !OTP_HMAC_SECRET ||
-    OTP_HMAC_SECRET.length < 32 ||
-    [process.env.JWT_SECRET, process.env.JWT_REFRESH_SECRET].includes(
-      OTP_HMAC_SECRET,
-    ) ||
-    !process.env.FRONTEND_URL?.split(",").every((x) =>
-      x.trim().startsWith("https://"),
-    )
-  )
-    throw Error(
-      "Configure HTTPS, MongoDB, Redis, SMTP and an independent OTP secret",
-    );
-  for (const key of [
-    "OTP_TTL_SECONDS",
-    "OTP_RESEND_COOLDOWN_SECONDS",
-    "OTP_MAX_VERIFY_ATTEMPTS",
-    "OTP_VERIFY_IP_MAX",
-    "OTP_SEND_MAX",
-    "OTP_SEND_DAILY_MAX",
-    "AUTH_LOGIN_ACCOUNT_MAX",
-    "AUTH_LOGIN_IP_MAX",
-    "SMS_ACTION_RATE_LIMIT",
-    "SMS_DAILY_MAX",
-    "API_RATE_LIMIT",
-    "ASSISTANT_RATE_LIMIT",
-  ])
-    if (
-      process.env[key] &&
-      (!Number.isSafeInteger(+process.env[key]) || +process.env[key] < 1)
-    )
-      throw Error("Invalid security limit: " + key);
-  const { JWT_SECRET, JWT_REFRESH_SECRET, FRONTEND_URL } = process.env;
-  if (
-    !FRONTEND_URL ||
-    [JWT_SECRET, JWT_REFRESH_SECRET].some(
-      (s) => !s || s.length < 32 || s.startsWith("replace-with"),
-    ) ||
-    JWT_SECRET === JWT_REFRESH_SECRET
-  )
-    throw Error("Set distinct strong JWT secrets and FRONTEND_URL");
+  const errors = productionErrors(process.env);
+  if (errors.length) throw Error("Invalid production environment. " + errors.join(". "));
+  process.env.FRONTEND_URL = process.env.FRONTEND_URL.split(",").map(value=>new URL(value.trim()).origin).join(",");
 }
 export const app = express();
 if (process.env.TRUST_PROXY_HOPS === "1") app.set("trust proxy", 1);
@@ -133,6 +87,7 @@ app.use(
   }),
 );
 
+app.use("/api",requestTrace);
 app.use("/api", (req, res, next) => {
   res.set("Cache-Control", "private, no-store");
   if (
@@ -189,6 +144,7 @@ app.get(["/health/ready", "/api/health/ready"], async (req, res) => {
   }
 });
 app.use(rateLimiter);
+app.post("/api/vitals",vitals);
 mongoose.set("bufferCommands", false);
 
 const waitForMongoConnection = async (timeoutMs = DB_READY_WAIT_MS) => {
@@ -314,6 +270,8 @@ const start = async () => {
     const deadline = setTimeout(() => process.exit(1), 30000);
     deadline.unref();
     server.close(async () => {
+      await closeQueue();
+      await globalThis.shutdownTracing?.();
       closeShared();
       await mongoose.disconnect();
       process.exit(0);

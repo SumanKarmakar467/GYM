@@ -27,10 +27,13 @@ nodemailer.createTransport = () => ({
     return { accepted: [to.address] };
   },
 });
+const {startWorker,closeQueue}=await import("../services/planQueue.js");
+let worker;
+process.env.REDIS_QUEUE_URL=process.env.TEST_QUEUE_URL||"";
 const { app } = await import("../index.js");
 const dist = fileURLToPath(new URL("../../client/dist/", import.meta.url));
 app.use(express.static(dist));
-app.get("*", (req, res) => res.sendFile(dist + "index.html"));
+app.get("*", (req, res) => res.sendFile(dist + (["/login","/register"].includes(req.path)?req.path.slice(1):"spa")+".html"));
 const repl = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
 const server = app.listen(0, "127.0.0.1");
 let browser;
@@ -72,7 +75,7 @@ try {
     route.request().url().startsWith(url) ? route.continue() : route.abort(),
   );
   page.setDefaultTimeout(10000);
-  for (const [role, paths] of Object.entries({
+  if(!process.env.ONLY_SIGNUP) for (const [role, paths] of Object.entries({
     owner:
       "dashboard customers trainers trainer-assignments membership-plans memberships payments due-fees attendance reports settings",
     trainer:
@@ -204,6 +207,8 @@ try {
     console.log(role, "checked");
   }
   await page.goto(url + "/register");
+  await page.waitForSelector("#root input[type=email]");
+  assert.equal(await page.locator("#dietPreference").count(),0);
   const email = "registration@example.org";
   for (const [name, value] of Object.entries({
     name: "New customer",
@@ -218,6 +223,7 @@ try {
   await page.locator("button[type=submit]").click();
   const input = page.getByLabel("Six-digit email verification code");
   await input.waitFor();
+  assert.equal((await User.findOne({email})).dietPreference,undefined);
   await input.evaluate((el, code) => {
     const data = new DataTransfer();
     data.setData("text", code);
@@ -237,10 +243,22 @@ try {
   ])
     await page.fill("#on-" + id, value);
   const choose = (text) => page.getByText(text, { exact: true }).last().click();
+  async function checkPictures(count){
+    const photos=page.locator(".intake-photo img");
+    await photos.first().waitFor();
+    assert.equal(await photos.count(),count);
+    for(const img of await photos.all()){
+      await img.scrollIntoViewIfNeeded();
+      await img.evaluate(el=>el.decode());
+      assert.ok(await img.evaluate(el=>el.naturalWidth>0&&/\.(avif|webp)$/.test(el.currentSrc)));
+    }
+  }
+  await checkPictures(1);
   await choose("feet");
   await choose("cm");
   assert.equal(await page.inputValue("#on-height"), "175");
   await choose("Continue");
+  await checkPictures(5);
   await page.selectOption("select", "other");
   for (const text of [
     "Female",
@@ -251,13 +269,38 @@ try {
     "Vegetarian",
     "Continue",
     "Custom duration",
-  ])
+  ]) {
+    if(text==="Calisthenic")await checkPictures(6);
+    if(text==="Custom duration")await checkPictures(4);
+    if(text==="Vegetarian"){
+      await checkPictures(2);
+      assert.equal(await page.locator(".onboard-option.selected").count(),0);
+      await choose("Continue");
+      await page.getByText("Please complete all choices.").waitFor();
+    }
     await choose(text);
+  }
   await page.fill("#on-custom", "5");
   await choose("Continue");
+  await checkPictures(3);
   await choose("Home");
+  const posted=page.waitForResponse(r=>r.url().endsWith("/workout/jobs") && r.request().method()==="POST");
   await choose("Build my plan");
+  const response=await posted;
+  console.log("generation",response.status());
+  if(response.status()>=400)console.log((await response.json()).message);
+  if(process.env.TEST_QUEUE_URL){
+    await page.getByText(/Workout plan .*accepted|Workout plan .*waiting/).first().waitFor();
+    await page.reload();
+    await page.getByText(/Workout plan .*waiting/).first().waitFor();
+    worker=await startWorker();
+  }
   await page.waitForURL(url + "/customer/dashboard");
+  await page.goto(url+"/customer/workout-history");
+  await page.locator("details summary").first().click();
+  await page.getByText("Week 1",{exact:true}).first().waitFor();
+  await page.getByText("Next weeks",{exact:true}).click();
+  await page.getByText("Week 9",{exact:true}).first().waitFor();
   await page.goto(url + "/customer/workouts");
   await page.locator(".exercise-name").first().click();
   await page.locator("#exerciseAvatar").waitFor();
@@ -271,9 +314,37 @@ try {
   console.log(
     "Signup, OTP paste, six steps, guide, completion and reload checked",
   );
+  // Drive the real SDK parser and browser stream with an isolated, gated SSE fixture.
+  const originalFetch=globalThis.fetch;
+  let release;
+  const gate=new Promise(resolve=>{release=resolve});
+  try {
+    process.env.ANTHROPIC_API_KEY="fixture-only";
+    globalThis.fetch=async () => new Response(new ReadableStream({
+      async start(controller){
+        const event=data=>controller.enqueue(new TextEncoder().encode("event: "+data.type+"\ndata: "+JSON.stringify(data)+"\n\n"));
+        event({type:"content_block_delta",index:0,delta:{type:"text_delta",text:"Fixture first"}});
+        await gate;
+        event({type:"content_block_delta",index:0,delta:{type:"text_delta",text:" second"}});
+        event({type:"message_stop"});
+        controller.close();
+      }
+    }),{headers:{"content-type":"text/event-stream"}});
+    await page.reload();
+    await page.getByLabel("Open GymForge assistant").click();
+    const chat=page.getByLabel("Ask Forge Assistant");
+    await chat.fill("Suggest a warm up routine");
+    await chat.press("Enter");
+    await page.getByText("Fixture first",{exact:false}).waitFor();
+    release();
+    await page.getByText("Fixture first second",{exact:true}).waitFor();
+    console.log("Gated model stream reached Chrome before completion");
+  }finally{release();globalThis.fetch=originalFetch;process.env.ANTHROPIC_API_KEY=""}
   console.log(errors);
   assert.deepEqual(errors, []);
 } finally {
+  await worker?.close();
+  await closeQueue();
   await browser?.close();
   closeShared();
   server.close();

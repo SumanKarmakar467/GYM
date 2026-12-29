@@ -133,7 +133,9 @@ export default function mount(scope) {
     dirty = true;
   };
   cleanup(() => (image.onload = null));
-  image.src = new URL("./assets/gym.png", import.meta.url).href;
+  image.src = innerWidth <= 640 ? new URL("./assets/gym-640.webp", import.meta.url).href :
+    innerWidth > 1440 ? new URL("./assets/gym-1920.webp", import.meta.url).href :
+    new URL("./assets/gym-1280.webp", import.meta.url).href;
   setLayout();
   function rawProgress() {
     if (compact)

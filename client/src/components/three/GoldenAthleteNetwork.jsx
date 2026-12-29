@@ -15,7 +15,7 @@ export default function GoldenAthleteNetwork({ customers }) {
   if (current && !list.includes(current)) list[5] = current;
   const fallback = (
     <div className="gold-static">
-      <img src="/images/fallbacks/coach.webp" alt="Coach" />
+      <img loading="lazy" decoding="async" width="640" height="360" src="/images/fallbacks/coach.webp" alt="Coach" />
       {list.map((c) => (
         <button
           type="button"
@@ -24,7 +24,7 @@ export default function GoldenAthleteNetwork({ customers }) {
           aria-pressed={c === current}
           onClick={() => select(c._id)}
         >
-          <img src="/images/fallbacks/coach.webp" alt="" />
+          <img loading="lazy" decoding="async" width="640" height="360" src="/images/fallbacks/coach.webp" alt="" />
         </button>
       ))}
     </div>

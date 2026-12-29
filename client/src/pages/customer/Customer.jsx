@@ -1,3 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
+import customerApi from "../../api/customer";
+import {
+  Pagination,
+  SkeletonLoader,
+  ErrorState,
+} from "../../components/WorkspaceUI";
 import GoldenActivityRings from "../../components/three/GoldenActivityRings";
 import DashboardPage from "../DashboardPage";
 import ActivityRings from "../../components/three/ActivityRings";
@@ -16,40 +23,113 @@ import {
   EmptyState,
   StatusIndicator,
 } from "../../components/WorkspaceUI";
-const shift = (d, n) => new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10);
-const objectives = ["general_fitness", "fat_loss", "muscle_gain", "weight_gain", "strength", "endurance"];
+const shift = (d, n) =>
+  new Date(Date.parse(d) + 86400000 * n).toISOString().slice(0, 10);
+const objectives = [
+  "general_fitness",
+  "fat_loss",
+  "muscle_gain",
+  "weight_gain",
+  "strength",
+  "endurance",
+];
+function useLibrary(path) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: [user.id, user.gymId, "library", path],
+    queryFn: ({ signal }) => customerApi(path, "get", undefined, signal),
+  });
+}
+function Library() {
+  const [page, setPage] = useState(0);
+  const q = useLibrary("plans?page=" + (page + 1));
+  if (q.isError) return <ErrorState error={q.error} retry={q.refetch} />;
+  if (!q.data) return <SkeletonLoader compact />;
+  return (
+    <>
+      <Plans key={page} plans={q.data.items} />
+      <Pagination
+        page={page}
+        setPage={setPage}
+        count={Math.ceil(q.data.total / q.data.limit)}
+      />
+    </>
+  );
+}
+function LibraryWeeks({ id }) {
+  const [page, setPage] = useState(0);
+  const q = useLibrary("plans/" + id + "/weeks?page=" + (page + 1));
+  if (q.isError) return <ErrorState error={q.error} retry={q.refetch} />;
+  if (!q.data) return <SkeletonLoader compact />;
+  return (
+    <>
+      <WeekList weeks={q.data.items} />
+      {(page > 0 || q.data.hasMore) && (
+        <div>
+          <button disabled={!page} onClick={() => setPage(page - 1)}>
+            Previous weeks
+          </button>{" "}
+          <button disabled={!q.data.hasMore} onClick={() => setPage(page + 1)}>
+            Next weeks
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+function WeekList({ weeks }) {
+  return (
+    <>
+      {weeks.map((w) => (
+        <details key={w.weekNumber}>
+          <summary>Week {w.weekNumber}</summary>
+          {w.days.map((d, i) => (
+            <div key={i}>
+              <b>
+                {d.dayName} / {d.focus}
+              </b>
+              <p>{d.warmup}</p>
+              {d.exercises.map((e, j) => (
+                <p key={j}>
+                  {e.name} / {e.sets} x {e.reps} / {e.rest}{" "}
+                  {e.weightKg != null && e.weightKg + " kg"} {e.instructions}{" "}
+                  {e.notes}
+                </p>
+              ))}
+              <p>{d.cooldown}</p>
+            </div>
+          ))}
+        </details>
+      ))}
+    </>
+  );
+}
 export function Plans({ plans }) {
+  const [expanded, setExpanded] = useState({});
   return (
     <Panel title="Workout library">
       {!plans.length && <EmptyState />}
       {plans.map((p) => (
-        <details key={p._id}>
+        <details
+          key={p._id}
+          onToggle={(e) => {
+            const open = e.currentTarget.open;
+            setExpanded((old) => ({ ...old, [p._id]: open }));
+          }}
+        >
           <summary>
-            {p.planName} / {p.source || "Personal"} / v{p.version || 1} / {p.status || "active"}
+            {p.planName} / {p.source || "Personal"} / v{p.version || 1} /{" "}
+            {p.status || "active"}
           </summary>
           <p>
             {p.goal} {p.effectiveFrom} {p.trainerNotes}
           </p>
-          {p.weeks.map((w) => (
-            <details key={w.weekNumber}>
-              <summary>Week {w.weekNumber}</summary>
-              {w.days.map((d, i) => (
-                <div key={i}>
-                  <b>
-                    {d.dayName} / {d.focus}
-                  </b>
-                  <p>{d.warmup}</p>
-                  {d.exercises.map((e, j) => (
-                    <p key={j}>
-                      {e.name} / {e.sets} x {e.reps} / {e.rest} {e.weightKg != null && e.weightKg + " kg"}{" "}
-                      {e.instructions} {e.notes}
-                    </p>
-                  ))}
-                  <p>{d.cooldown}</p>
-                </div>
-              ))}
-            </details>
-          ))}
+          {expanded[p._id] &&
+            (p.weeks ? (
+              <WeekList weeks={p.weeks} />
+            ) : (
+              <LibraryWeeks id={p._id} />
+            ))}
         </details>
       ))}
     </Panel>
@@ -58,7 +138,11 @@ export function Plans({ plans }) {
 export function History({ data: d }) {
   return (
     <>
-      <Plans plans={d.personal ? [d.personal, ...d.plans] : d.plans} />
+      {d.customer ? (
+        <Plans plans={d.personal ? [d.personal, ...d.plans] : d.plans} />
+      ) : (
+        <Library />
+      )}
       <Panel title="Exercise history">
         <DataTable
           rows={d.logs}
@@ -80,10 +164,16 @@ export function Body({ data: d, full = false }) {
   const p = d.profile || {},
     [range, setRange] = useState(30);
   const rows = d.weights
-    .map((w) => ({ date: day(w.recordedAt, d.gym?.timezone), value: w.weightKg }))
+    .map((w) => ({
+      date: day(w.recordedAt, d.gym?.timezone),
+      value: w.weightKg,
+    }))
     .reverse();
   if (p.createdAt && p.weightKg)
-    rows.unshift({ date: day(p.createdAt, d.gym?.timezone), value: p.startingWeightKg ?? p.weightKg });
+    rows.unshift({
+      date: day(p.createdAt, d.gym?.timezone),
+      value: p.startingWeightKg ?? p.weightKg,
+    });
   return (
     <>
       <Stats
@@ -94,8 +184,13 @@ export function Body({ data: d, full = false }) {
         }}
       />
       <Panel title="Body weight / kg">
-        <button onClick={() => setRange(range === 7 ? 30 : 7)}>Last {range} days / switch range</button>
-        <Chart line rows={rows.filter((w) => w.date >= shift(d.today, 1 - range))} />
+        <button onClick={() => setRange(range === 7 ? 30 : 7)}>
+          Last {range} days / switch range
+        </button>
+        <Chart
+          line
+          rows={rows.filter((w) => w.date >= shift(d.today, 1 - range))}
+        />
         {full && (
           <DataTable
             rows={d.weights}
@@ -112,20 +207,25 @@ export function Body({ data: d, full = false }) {
 }
 export function Visits({ data: d }) {
   const month = d.today.slice(0, 7),
-    visits = d.attendance.filter((a) => day(a.checkInAt, d.gym?.timezone).startsWith(month));
+    visits = d.attendance.filter((a) =>
+      day(a.checkInAt, d.gym?.timezone).startsWith(month),
+    );
   return (
     <Panel title="Attendance">
       <Stats
         items={{
           monthVisits: visits.length,
-          daysAttended: new Set(visits.map((a) => day(a.checkInAt, d.gym?.timezone))).size,
+          daysAttended: new Set(
+            visits.map((a) => day(a.checkInAt, d.gym?.timezone)),
+          ).size,
         }}
       />
       <DataTable
         rows={d.attendance}
         columns={{
           checkIn: (r) => new Date(r.checkInAt).toLocaleString(),
-          checkOut: (r) => (r.checkOutAt ? new Date(r.checkOutAt).toLocaleString() : "In gym"),
+          checkOut: (r) =>
+            r.checkOutAt ? new Date(r.checkOutAt).toLocaleString() : "In gym",
         }}
       />
     </Panel>
@@ -143,7 +243,10 @@ export function StepTrackerPage({ data: d, save, compact }) {
   });
   let streak = 0,
     cursor = current >= goal ? d.today : shift(d.today, -1);
-  while (byDate.has(cursor) && byDate.get(cursor).steps >= byDate.get(cursor).dailyGoal) {
+  while (
+    byDate.has(cursor) &&
+    byDate.get(cursor).steps >= byDate.get(cursor).dailyGoal
+  ) {
     streak++;
     cursor = shift(cursor, -1);
   }
@@ -175,14 +278,22 @@ export function StepTrackerPage({ data: d, save, compact }) {
             max={250000}
             value={byDate.get(logDate)?.steps || 0}
           />
-          <Field name="dailyGoal" type="number" min={1} max={250000} value={goal} />
+          <Field
+            name="dailyGoal"
+            type="number"
+            min={1}
+            max={250000}
+            value={goal}
+          />
         </Form>
       )}
-      <button onClick={() => setRange(range === 7 ? 30 : 7)}>Last {range} days / switch range</button>
+      <button onClick={() => setRange(range === 7 ? 30 : 7)}>
+        Last {range} days / switch range
+      </button>
       <Chart rows={rows} />
       <p>
-        Average {Math.round(rows.reduce((n, r) => n + r.value, 0) / range)} steps per day, including unlogged
-        days.
+        Average {Math.round(rows.reduce((n, r) => n + r.value, 0) / range)}{" "}
+        steps per day, including unlogged days.
       </p>
       {!compact && (
         <>
@@ -210,12 +321,18 @@ export default function Customer({ page, data: d, save }) {
   const todayPlan =
     d.plans.find(
       (p) =>
-        p.source === "trainer" && p.status === "active" && p.effectiveFrom <= d.today && p.endDate > d.today,
+        p.source === "trainer" &&
+        p.status === "active" &&
+        p.effectiveFrom <= d.today &&
+        p.endDate > d.today,
     ) || d.plans.find((p) => p.source !== "trainer" && p.status !== "archived");
   const offset = todayPlan
     ? Math.floor(
         (Date.parse(d.today) -
-          Date.parse(todayPlan.effectiveFrom || day(todayPlan.generatedAt, d.gym?.timezone))) /
+          Date.parse(
+            todayPlan.effectiveFrom ||
+              day(todayPlan.generatedAt, d.gym?.timezone),
+          )) /
           86400000,
       )
     : 0;
@@ -223,7 +340,11 @@ export default function Customer({ page, data: d, save }) {
   const unread = d.notifications.filter((n) => !n.readAt).length;
   const notices = (
     <Panel title={"Notifications / " + unread + " unread"}>
-      {!!unread && <button onClick={() => save("notifications", {}, "patch")}>Mark all read</button>}
+      {!!unread && (
+        <button onClick={() => save("notifications", {}, "patch")}>
+          Mark all read
+        </button>
+      )}
       {!d.notifications.length && <EmptyState />}
       {d.notifications.map((n) => (
         <p className="py-2" key={n._id}>
@@ -245,10 +366,16 @@ export default function Customer({ page, data: d, save }) {
           optional
           value={p.targetWeightKg}
         />
-        <Field name="fitnessObjective" options={objectives} value={p.fitnessObjective || objectives[0]} />
-        {["targetPhysiqueDescription", "experienceLevel", "preferences"].map((k) => (
-          <Field key={k} name={k} optional value={p[k]} />
-        ))}
+        <Field
+          name="fitnessObjective"
+          options={objectives}
+          value={p.fitnessObjective || objectives[0]}
+        />
+        {["targetPhysiqueDescription", "experienceLevel", "preferences"].map(
+          (k) => (
+            <Field key={k} name={k} optional value={p[k]} />
+          ),
+        )}
         <Field
           name="shareFitness"
           title="Share profile, plans, steps, weights, activity and attendance with my assigned trainer"
@@ -282,8 +409,18 @@ export default function Customer({ page, data: d, save }) {
       return (
         <>
           <Panel title="Record weight">
-            <Form action="Add measurement" submit={(v) => save("weights", v)} reset>
-              <Field name="weightKg" type="number" min={20} max={500} step=".1" />
+            <Form
+              action="Add measurement"
+              submit={(v) => save("weights", v)}
+              reset
+            >
+              <Field
+                name="weightKg"
+                type="number"
+                min={20}
+                max={500}
+                step=".1"
+              />
               <Field name="notes" optional />
             </Form>
           </Panel>
@@ -296,7 +433,8 @@ export default function Customer({ page, data: d, save }) {
         <>
           <Panel title={d.trainer?.name || "No trainer assigned"}>
             <p>
-              {d.trainer?.profile?.specialization} {d.trainer?.profile?.biography}
+              {d.trainer?.profile?.specialization}{" "}
+              {d.trainer?.profile?.biography}
             </p>
             <p>{d.trainer?.profile?.availability}</p>
             {d.feedback.map((f) => (
@@ -364,7 +502,9 @@ export default function Customer({ page, data: d, save }) {
               trainer: d.trainer?.name || "Unassigned",
               membership: m?.status || "None",
               expires: m?.endDate,
-              outstanding: bill(d.invoices.reduce((n, i) => n + i.outstanding, 0)),
+              outstanding: bill(
+                d.invoices.reduce((n, i) => n + i.outstanding, 0),
+              ),
             }}
           />
 
@@ -372,7 +512,10 @@ export default function Customer({ page, data: d, save }) {
             <Panel title="Today’s workout">
               <p>
                 {session
-                  ? session.focus + " / " + session.exercises.length + " exercises"
+                  ? session.focus +
+                    " / " +
+                    session.exercises.length +
+                    " exercises"
                   : "No session scheduled"}
               </p>
               {session?.exercises.slice(0, 4).map((e, i) => (
