@@ -1,3 +1,5 @@
+import nodemailer from "nodemailer";
+import { closeShared } from "../services/shared.js";
 import { chromium } from "../../client/node_modules/playwright-core/index.mjs";
 import { MongoMemoryReplSet } from "mongodb-memory-server-core";
 import express from "express";
@@ -10,9 +12,20 @@ import User from "../models/User.js";
 import { Gym, TrainerAssignment } from "../models/gym.js";
 Object.assign(process.env, {
   NODE_ENV: "test",
+  REDIS_URL: process.env.TEST_REDIS_URL || "redis://127.0.0.1:16387",
+  OTP_HMAC_SECRET: randomUUID(),
+  SMTP_FROM: "test@example.org",
+  SMTP_URL: "smtp://localhost",
   JWT_SECRET: randomUUID(),
   JWT_REFRESH_SECRET: randomUUID(),
   ANTHROPIC_API_KEY: "",
+});
+const inbox = new Map();
+nodemailer.createTransport = () => ({
+  sendMail: async ({ to, text }) => {
+    inbox.set(to.address, text.match(/\d{6}/)[0]);
+    return { accepted: [to.address] };
+  },
 });
 const { app } = await import("../index.js");
 const dist = fileURLToPath(new URL("../../client/dist/", import.meta.url));
@@ -52,7 +65,8 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("response", (r) => {
-    if (r.url().startsWith(url + "/api/") && r.status() >= 400) errors.push(r.status() + " " + r.url());
+    if (r.url().startsWith(url + "/api/") && r.status() >= 400)
+      errors.push(r.status() + " " + r.url());
   });
   await page.route("**/*", (route) =>
     route.request().url().startsWith(url) ? route.continue() : route.abort(),
@@ -74,47 +88,94 @@ try {
     await page.locator("input[type=email]").fill(users[role].email);
     await page.locator("input[type=password]").fill(password);
     await page.locator("button[type=submit]").click();
+    const slot = page.getByLabel("Six-digit email verification code");
+    await slot.waitFor();
+    for (const [width, height] of [
+      [320, 568],
+      [360, 800],
+      [390, 844],
+      [768, 1024],
+      [820, 1180],
+      [1024, 768],
+      [1366, 926],
+      [1920, 1080],
+    ]) {
+      await page.setViewportSize({ width, height });
+      assert.ok(
+        await page.evaluate(() => {
+          const r = document
+            .querySelector(".code-slots")
+            .getBoundingClientRect();
+          return (
+            r.width > 170 &&
+            r.left >= 0 &&
+            r.right <= innerWidth &&
+            document.documentElement.scrollWidth <= innerWidth + 1
+          );
+        }),
+        "OTP overflow " + width,
+      );
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await slot.focus();
+    await page.keyboard.type(inbox.get(users[role].email));
     await page.waitForURL(url + "/" + role + "/dashboard");
     await page.locator(".gf-head").waitFor();
     for (const path of paths.split(" ")) {
-      await page.goto(url + "/" + role + "/" + path, { waitUntil: "domcontentloaded" });
+      await page.goto(url + "/" + role + "/" + path, {
+        waitUntil: "domcontentloaded",
+      });
       await page.locator(".gf-head").waitFor();
       await page.waitForTimeout(400);
       if (process.env.CAPTURE_GOLD === "1") {
-        const label = path.replace(users.customer.id, "profile").replaceAll("/", "-");
-        await page.screenshot({path: ".cache/route-" + role + "-" + label + ".png",fullPage:true});
+        const label = path
+          .replace(users.customer.id, "profile")
+          .replaceAll("/", "-");
+        await page.screenshot({
+          path: ".cache/route-" + role + "-" + label + ".png",
+          fullPage: true,
+        });
       }
-      if (path === "dashboard") await page.screenshot({ path: ".cache/" + role + ".png" });
+      if (path === "dashboard")
+        await page.screenshot({ path: ".cache/" + role + ".png" });
       for (const width of [390, 1366]) {
         await page.setViewportSize({ width, height: 850 });
         await page.waitForTimeout(100);
-        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-        if (overflow > 1) errors.push(role + "/" + path + " overflow " + width + " " + overflow);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        );
+        if (overflow > 1)
+          errors.push(
+            role + "/" + path + " overflow " + width + " " + overflow,
+          );
       }
-      if(role==="owner"&&path==="membership-plans"){
-        await page.locator('[name=name]').fill('Basic')
-        await page.locator('[name=duration]').fill('1')
-        await page.locator('[name=durationUnit]').selectOption('months')
-        await page.locator('[name=pricePaise]').fill('25000')
-        await page.getByText('Create plan',{exact:true}).click()
-        await page.getByText('Basic',{exact:true}).waitFor()
+      if (role === "owner" && path === "membership-plans") {
+        await page.locator("[name=name]").fill("Basic");
+        await page.locator("[name=duration]").fill("1");
+        await page.locator("[name=durationUnit]").selectOption("months");
+        await page.locator("[name=pricePaise]").fill("25000");
+        await page.getByText("Create plan", { exact: true }).click();
+        await page.getByText("Basic", { exact: true }).waitFor();
       }
-      if(role==="owner"&&path==="memberships"){
-        await page.locator('[name=customerId]').selectOption(users.customer.id)
-        await page.locator('[name=planId]').selectOption({label:'Basic'})
-        await page.getByText('Create term and invoice').click()
-        await page.locator('td').filter({hasText:'Basic'}).waitFor()
+      if (role === "owner" && path === "memberships") {
+        await page.locator("[name=customerId]").selectOption(users.customer.id);
+        await page.locator("[name=planId]").selectOption({ label: "Basic" });
+        await page.getByText("Create term and invoice").click();
+        await page.locator("td").filter({ hasText: "Basic" }).waitFor();
       }
-      if(role==="owner"&&path==="payments"){
-        await page.locator('[name=invoiceId]').selectOption({index:1})
-        await page.locator('[name=amountPaise]').fill('15000')
-        await page.locator('[name=paymentMethod]').selectOption('cash')
-        await page.getByText('Record payment',{exact:true}).click()
-        await page.getByText('Print receipt').waitFor()
+      if (role === "owner" && path === "payments") {
+        await page.locator("[name=invoiceId]").selectOption({ index: 1 });
+        await page.locator("[name=amountPaise]").fill("15000");
+        await page.locator("[name=paymentMethod]").selectOption("cash");
+        await page.getByText("Record payment", { exact: true }).click();
+        await page.getByText("Print receipt").waitFor();
       }
-      if(role==="customer"&&path==="payments")await page.getByText('partially paid',{exact:true}).waitFor()
+      if (role === "customer" && path === "payments")
+        await page.getByText("partially paid", { exact: true }).waitFor();
       if (role === "trainer" && path === "workouts/create") {
-        await page.locator("select[name=customerId]").selectOption(users.customer.id);
+        await page
+          .locator("select[name=customerId]")
+          .selectOption(users.customer.id);
         await page.locator("[name=planName]").fill("Strength");
         await page.locator("[name=goal]").fill("Strength");
         await page.getByText("Add exercise").click();
@@ -142,10 +203,79 @@ try {
     assert.equal(await page.evaluate(() => caches.has("workout-cache")), false);
     console.log(role, "checked");
   }
+  await page.goto(url + "/register");
+  const email = "registration@example.org";
+  for (const [name, value] of Object.entries({
+    name: "New customer",
+    email,
+    mobile: "9000000008",
+    confirmMobile: "9000000008",
+    password,
+    confirmPassword: password,
+  })) {
+    await page.locator('[name="' + name + '"]').fill(value);
+  }
+  await page.locator("button[type=submit]").click();
+  const input = page.getByLabel("Six-digit email verification code");
+  await input.waitFor();
+  await input.evaluate((el, code) => {
+    const data = new DataTransfer();
+    data.setData("text", code);
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }, inbox.get(email));
+  await page.waitForURL(url + "/onboarding");
+  for (const [id, value] of [
+    ["age", "24"],
+    ["height", "175"],
+    ["weight", "74.5"],
+  ])
+    await page.fill("#on-" + id, value);
+  const choose = (text) => page.getByText(text, { exact: true }).last().click();
+  await choose("feet");
+  await choose("cm");
+  assert.equal(await page.inputValue("#on-height"), "175");
+  await choose("Continue");
+  await page.selectOption("select", "other");
+  for (const text of [
+    "Female",
+    "Beginner",
+    "Continue",
+    "Calisthenic",
+    "Continue",
+    "Vegetarian",
+    "Continue",
+    "Custom duration",
+  ])
+    await choose(text);
+  await page.fill("#on-custom", "5");
+  await choose("Continue");
+  await choose("Home");
+  await choose("Build my plan");
+  await page.waitForURL(url + "/customer/dashboard");
+  await page.goto(url + "/customer/workouts");
+  await page.locator(".exercise-name").first().click();
+  await page.locator("#exerciseAvatar").waitFor();
+  await page.locator(".avatar-controls button").first().click();
+  await page.keyboard.press("Escape");
+  await page.locator(".exercise-name").first().click();
+  await choose("Mark exercise complete");
+  await page.getByLabel("Undo completion Push-up").waitFor();
+  await page.reload();
+  await page.getByLabel("Undo completion Push-up").waitFor();
+  console.log(
+    "Signup, OTP paste, six steps, guide, completion and reload checked",
+  );
   console.log(errors);
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close();
+  closeShared();
   server.close();
   await mongoose.disconnect();
   await repl.stop();

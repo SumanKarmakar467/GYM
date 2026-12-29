@@ -16,7 +16,7 @@ body:has(.crimson) {
   min-height: 100dvh;
   isolation: isolate;
 }
-.crimson :where(*:not(svg, svg *, .legacy, .legacy *)) {
+.crimson :where(*:not(svg, svg *, .legacy, .legacy *, .code-slots, .code-slots *)) {
   all: revert;
 }
 .crimson :where(h1, h2, h3, h4, p, ul) {

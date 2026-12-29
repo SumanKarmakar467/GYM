@@ -16,59 +16,92 @@ export const AuthProvider = ({ children }) => {
     if (!next || user?.id !== next?.id) {
       queryClient.clear();
       if (window.caches)
-        for (const key of ["auth-cache", "workout-cache", "todos-cache"]) caches.delete(key).catch(() => {});
+        for (const key of ["auth-cache", "workout-cache", "todos-cache"])
+          caches.delete(key).catch(() => {});
     }
     updateUser(next);
+  };
+  const [deadline, setDeadline] = useState(null);
+  useEffect(() => {
+    if (!user || !deadline) return;
+    const timer = setTimeout(
+      () => {
+        setUser(null);
+        window.location.replace("/login");
+      },
+      Math.max(0, Date.parse(deadline) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [user, deadline]);
+  const completeLogin = (data) => {
+    setDeadline(data.expiresAt);
+    setUser(data.user);
+    broadcast();
   };
   const [loading, setLoading] = useState(true);
 
   const refreshUser = async () => {
     const { data } = await api.get("/auth/me", { skipAuthRedirect: true });
+    setDeadline(data.expiresAt);
     setUser(data.user);
     return data.user;
   };
 
-  const exchangeFirebaseSession = async (firebaseUser,requestedRole) => {
+  const exchangeFirebaseSession = async (firebaseUser, requestedRole) => {
     const idToken = await firebaseUser.getIdToken();
-    const { data } = await api.post("/auth/firebase", { idToken, requestedRole });
-    setUser(data.user);
-    broadcast();
-    return data.user;
+    const { data } = await api.post("/auth/firebase", {
+      idToken,
+      requestedRole,
+    });
+    return data;
   };
 
-  const register = async ({ name, email, password, mobile, dietPreference }) => {
-    const { data } = await api.post("/auth/register", { name, email, password, mobile, dietPreference });
-    setUser(data.user);
-    broadcast();
-    return data.user;
+  const register = async ({
+    name,
+    email,
+    password,
+    mobile,
+    dietPreference,
+  }) => {
+    const { data } = await api.post("/auth/register", {
+      name,
+      email,
+      password,
+      mobile,
+      dietPreference,
+    });
+    return data;
   };
 
   const login = async ({ email, password, requestedRole }) => {
-    const { data } = await api.post("/auth/login", { email, password, requestedRole });
-    setUser(data.user);
-    broadcast();
-    return data.user;
+    const { data } = await api.post("/auth/login", {
+      email,
+      password,
+      requestedRole,
+    });
+    return data;
   };
 
   const loginDemo = async () => {
     const { data } = await api.post("/auth/demo");
-    setUser(data.user);
-    broadcast();
-    return data.user;
+    return data;
   };
 
   const loginWithGoogle = async (requestedRole) => {
-    const { auth, googleProvider, signInWithPopup, updateProfile } = await firebase();
+    const { auth, googleProvider, signInWithPopup, updateProfile } =
+      await firebase();
     if (!auth) throw Error("Google sign-in is not configured");
     const credential = await signInWithPopup(auth, googleProvider);
     if (credential.user?.displayName) {
       try {
-        await updateProfile(credential.user, { displayName: credential.user.displayName });
+        await updateProfile(credential.user, {
+          displayName: credential.user.displayName,
+        });
       } catch {
         // Ignore profile sync failure because backend session exchange is the source of truth.
       }
     }
-    return exchangeFirebaseSession(credential.user,requestedRole);
+    return exchangeFirebaseSession(credential.user, requestedRole);
   };
 
   const channel = useRef(null);
@@ -127,6 +160,7 @@ export const AuthProvider = ({ children }) => {
       "/",
       "/login",
       "/register",
+      "/verify",
       "/setup",
       "/forgot-password",
       "/reset-password",
@@ -150,7 +184,8 @@ export const AuthProvider = ({ children }) => {
           await api.post("/auth/refresh", null, { skipAuthRedirect: true });
           await refreshUser();
         } catch (err) {
-          if (err.response?.status === 503 || !err.response) setUnavailable(true);
+          if (err.response?.status === 503 || !err.response)
+            setUnavailable(true);
           setUser(null);
         }
       } finally {
@@ -168,14 +203,26 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, register, login, loginDemo, loginWithGoogle, logout, refreshUser, setUser }),
+    () => ({
+      user,
+      loading,
+      completeLogin,
+      register,
+      login,
+      loginDemo,
+      loginWithGoogle,
+      logout,
+      refreshUser,
+      setUser,
+    }),
     [user, loading],
   );
 
   if (unavailable)
     return (
       <main className="p-10" role="alert">
-        Database unavailable. <button onClick={() => window.location.reload()}>Retry</button>
+        Database unavailable.{" "}
+        <button onClick={() => window.location.reload()}>Retry</button>
       </main>
     );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

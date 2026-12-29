@@ -16,6 +16,9 @@ const userSchema = new mongoose.Schema(
     dailyGoal: { type: Number, default: 8000 },
     firebaseUid: { type: String, unique: true, sparse: true },
     accountStatus: { type: String, enum: ["active", "invited", "inactive", "suspended"], default: "active" },
+    pendingLogin: {type:mongoose.Schema.Types.Mixed,select:false},
+    sessionUntil: {type:Date,select:false},
+    sessionRole: {type:String,select:false},
     sessionId: { type: String, select: false },
     setupHash: { type: String, select: false, sparse: true, unique: true },
     setupExpires: Date,
@@ -33,6 +36,7 @@ const userSchema = new mongoose.Schema(
   { versionKey: false, timestamps: true },
 );
 
+userSchema.index({"pendingLogin.id":1},{unique:true,sparse:true});
 userSchema.index({ gymId: 1, role: 1 });
 const User = createHybridModel(mongoose.model("User", userSchema), "users", {
   role: "customer",

@@ -1,3 +1,4 @@
+
 import GlobalBackground from "./components/three/GlobalBackground";
 import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
@@ -8,6 +9,7 @@ import PageTransition from "./components/PageTransition";
 import PWAUpdatePrompt from "./components/PWAUpdatePrompt";
 import ProtectedRoute from "./components/ProtectedRoute";
 
+const Verify = lazy(() => import("./pages/Verify"));
 const Recovery = lazy(() => import("./pages/Recovery"));
 const Workspace = lazy(() => import("./pages/Workspace"));
 const Setup = lazy(() => import("./pages/public/Setup"));
@@ -36,6 +38,7 @@ const App = () => {
         <Suspense fallback={<PageLoader />}>
           <Routes location={location}>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/verify" element={<Verify />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
 

@@ -92,9 +92,7 @@ function Detail({ x, gender, close, complete, done, busy }) {
         <div className="avatar-stage">
           {g ? (
             <>
-              <span className="avatar-label">
-                DRAG TO ROTATE · 3D DEMONSTRATION
-              </span>
+
               <canvas
                 id="exerciseAvatar"
                 ref={canvas}

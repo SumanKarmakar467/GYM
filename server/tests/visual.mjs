@@ -14,9 +14,9 @@ const browser = await chromium.launch({
   args: ["--disable-webgl"],
 });
 try {
-  for (const width of [360, 768, 1440]) {
+  for (const [width,height] of [[320,568],[360,800],[390,844],[768,1024],[820,1180],[1024,768],[1366,926],[1440,850],[1920,1080]]) {
     const page = await browser.newPage({
-      viewport: { width, height: 850 },
+      viewport: { width, height },
       reducedMotion: width === 360 ? "reduce" : "no-preference",
     });
     const errors = [];
@@ -42,6 +42,7 @@ try {
         await page.screenshot({ path: ".cache/mobile-login.png" });
       if (path === "/") {
         await page.locator(".silk-loaded").waitFor();
+        assert.equal(await page.locator(".silk-bottom,.dither-hint").count(),0);
         assert.equal(await page.locator(".role-card").count(), 3);
         if (width === 360)
           await page.screenshot({ path: ".cache/mobile-home.png" });

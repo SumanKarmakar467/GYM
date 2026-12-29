@@ -1,5 +1,6 @@
 export default function errorHandler(err, req, res, next) {
   if (res.headersSent) return next(err);
+  if(err.retryAfter)res.set("Retry-After",String(err.retryAfter));
   const unavailable =
     /Mongo(Network|ServerSelection|Topology|NotConnected)|MongooseServerSelection/.test(err.name) ||
     [20, 91, 112, 251].includes(err.code);

@@ -104,13 +104,13 @@ const RegisterPage = () => {
         dietPreference: form.dietPreference,
         password,
       });
-      toast.success("Account created. Let's forge your plan.");
-      finishWelcome("/onboarding");
+      finishWelcome("/verify");
     } catch (error) {
       const status = error.response?.status;
       const serverMessage = error.response?.data?.message;
       let message;
-      if (status === 503) {
+      if(serverMessage)message=serverMessage;
+      else if (status === 503) {
         message = "Server is waking up — please try again in a few seconds.";
       } else if (status === 429) {
         message = "Too many attempts. Please wait a minute and try again.";
@@ -126,9 +126,8 @@ const RegisterPage = () => {
   const handleGoogleRegister = async () => {
     setSubmitting(true);
     try {
-      const nextUser = await loginWithGoogle();
-      toast.success("Welcome back.");
-      finishWelcome(getPostAuthRoute(nextUser));
+      await loginWithGoogle("customer");
+      finishWelcome("/verify");
     } catch (error) {
       const status = error.response?.status;
       toast.error(

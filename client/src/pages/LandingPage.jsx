@@ -29,7 +29,6 @@ function DitherVeilAthlete() {
         id="heroCanvas"
         aria-label="An athlete revealed through moving dither particles"
       ></canvas>
-      <div className="dither-hint">MOVE OR TAP TO REVEAL</div>
     </div>
   );
 }
@@ -107,15 +106,7 @@ function SilkHero() {
           <div className="silk-image-label">
             <span className="mini-line"></span> THE CONNECTED GYM
           </div>
-          <div className="silk-bottom">
-            <Link to="/#about" className="silk-scroll">
-              <span className="scroll-wheel"></span>
-              <span>Scroll to explore</span>
-            </Link>
-            <span className="silk-instruction">
-              Move your pointer to feel the flow
-            </span>
-          </div>
+
         </section>
         <canvas id="silkEdge" aria-hidden="true"></canvas>
         <div className="chapter-controls">

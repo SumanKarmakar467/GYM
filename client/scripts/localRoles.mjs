@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 // Opt in only on the workstation with a private, ignored account file.
 export function localRoles() {
   const file = new URL("../../.cache/local-roles.json", import.meta.url);
-  if (!existsSync(file)) return;
+  if (process.env.ENABLE_LOCAL_ROLE_WORKSPACE!=="true"||!existsSync(file)) return;
   const emails = JSON.parse(readFileSync(file, "utf8")).map(({ email }) => email);
   return {
     name: "local-role-workspace",
@@ -41,7 +41,7 @@ export function localRoles() {
           const headers = { ...req.headers };
           // Use separate cookie names so the regular API session stays isolated.
           headers.cookie = (headers.cookie || "").split(/;\s*/)
-            .filter((c) => /^local_gymforge_(access|refresh)=/.test(c))
+            .filter((c) => /^local_gymforge_(access|refresh|pending)=/.test(c))
             .map((c) => c.slice(6)).join("; ");
           const upstream = request({ host: "127.0.0.1", port, path: req.url, method: req.method, headers }, (reply) => {
             const cookies = reply.headers["set-cookie"];

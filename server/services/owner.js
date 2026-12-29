@@ -60,6 +60,7 @@ export function editAccount({ user, params, body: b }) {
     if (b.accountStatus !== undefined) {
       check(person.accountStatus !== "invited", "Invitation pending", 409);
       person.accountStatus = choice(b.accountStatus, ["inactive", "active"]);
+      person.pendingLogin=undefined;
       person.sessionId = null;
       person.refreshToken = null;
       if (person.role === "trainer")

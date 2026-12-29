@@ -11,7 +11,6 @@ export default function mount(scope) {
     edge = root.querySelector("#silkEdge"),
     copy = front.querySelector(".silk-copy"),
     nextCopy = next.querySelector(".next-copy"),
-    bottom = front.querySelector(".silk-bottom"),
     label = front.querySelector(".silk-image-label");
   const ctx = canvas.getContext("2d", { alpha: false }),
     edgeCtx = edge.getContext("2d"),
@@ -165,7 +164,6 @@ export default function mount(scope) {
       copy.style.transform = "none";
       nextCopy.style.opacity = "1";
       nextCopy.style.transform = "none";
-      bottom.style.opacity = "1";
       label.style.opacity = "1";
       edge.style.opacity = "0";
       scope.progress = position;
@@ -221,7 +219,6 @@ export default function mount(scope) {
     copy.style.opacity = String(fade);
     copy.style.transform =
       "translate3d(0," + (-50 * smooth(0, 0.63, p)).toFixed(2) + "px,0)";
-    bottom.style.opacity = String(1 - smooth(0.02, 0.25, p));
     label.style.opacity = String(1 - smooth(0.1, 0.53, p));
     const show = smooth(0.27, 0.88, p);
     nextCopy.style.opacity = String(show);

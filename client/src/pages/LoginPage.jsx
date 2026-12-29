@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import PublicShell, { Icon } from "../components/crimson/PublicShell";
 import useAuth from "../hooks/useAuth";
-import { getPostAuthRoute } from "../utils/authRoute";
 
 const LoginPage = () => {
   const navigate = useNavigate();
@@ -70,6 +69,7 @@ const LoginPage = () => {
   const getErrorMessage = (error, fallback) => {
     const status = error.response?.status;
     const serverMessage = error.response?.data?.message;
+    if(serverMessage)return serverMessage;
     if (status === 503) {
       return "Server is waking up — please try again in a few seconds.";
     }
@@ -84,10 +84,8 @@ const LoginPage = () => {
     setSubmitting(true);
 
     try {
-      const nextUser = await login({...form,requestedRole:role});
-      const target = getPostAuthRoute(nextUser, location.state?.from);
-      toast.success("Welcome back.");
-      navigate(target, { replace: true });
+      await login({...form,requestedRole:role});
+      navigate("/verify",{replace:true,state:location.state});
     } catch (error) {
       toast.error(getErrorMessage(error, "Invalid email or password."));
     } finally {
@@ -99,10 +97,8 @@ const LoginPage = () => {
     setSubmitting(true);
 
     try {
-      const nextUser = await loginWithGoogle(role);
-      const target = getPostAuthRoute(nextUser, location.state?.from);
-      toast.success("Welcome back.");
-      navigate(target, { replace: true });
+      await loginWithGoogle(role);
+      navigate("/verify",{replace:true,state:location.state});
     } catch (error) {
       toast.error(
         getErrorMessage(error, "Google sign-in failed. Please try again."),
@@ -116,10 +112,8 @@ const LoginPage = () => {
     setSubmitting(true);
 
     try {
-      const nextUser = await loginDemo();
-      const target = getPostAuthRoute(nextUser, location.state?.from);
-      toast.success("Demo mode ready.");
-      navigate(target, { replace: true });
+      await loginDemo();
+      navigate("/verify",{replace:true,state:location.state});
     } catch (error) {
       toast.error(getErrorMessage(error, "Demo login is unavailable."));
     } finally {
