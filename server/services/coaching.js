@@ -16,7 +16,7 @@ import {
 import { tx, notify } from "./ledger.js";
 import { check, id, str, num, optional, date, add, localDate } from "../validators/input.js";
 
-export async function currentPlan(user) {
+export async function currentPlan(user,projection=null) {
   const userId = user._id;
   if (mongoose.connection.readyState !== 1) return WorkoutPlan.findOne({ userId }).sort({ createdAt: -1 });
   const gym = user.gymId && (await Gym.findById(user.gymId));
@@ -29,8 +29,8 @@ export async function currentPlan(user) {
       status: "active",
       effectiveFrom: { $lte: day },
       endDate: { $gt: day },
-    }).sort({ effectiveFrom: -1 })) ||
-    WorkoutPlan.findOne({ userId, source: { $ne: "trainer" }, status: { $nin: ["archived", "draft"] } }).sort(
+    }).select(projection).sort({ effectiveFrom: -1 })) ||
+    WorkoutPlan.findOne({ userId, source: { $ne: "trainer" }, status: { $nin: ["archived", "draft"] } }).select(projection).sort(
       { createdAt: -1 },
     )
   );

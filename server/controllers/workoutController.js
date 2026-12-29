@@ -178,8 +178,10 @@ const seedTodosFromPlan = async (userId, plan) => {
 export const generatePlan = async (req, res, next) => {
   try {
     const legacyProfile = await OnboardingProfile.findOne({ userId: req.user._id });
-    const preferences = extractWorkoutPreferences(req.body, legacyProfile);
-    const validationErrors = validateWorkoutPreferences(preferences);
+    const steel=req.body?.useProfile===true && legacyProfile?.durationMonths;
+ if(steel){if(!/^[a-f0-9-]{36}$/i.test(req.body.requestId||""))return res.status(400).json({message:"Invalid request ID"});const prior=await WorkoutPlan.findOne({userId:req.user._id,requestId:req.body.requestId});if(prior){if(!req.user.isOnboarded){req.user.isOnboarded=true;await req.user.save()}return res.json(prior)}}
+ const preferences = steel?{goal:legacyProfile.goal,level:legacyProfile.experienceLevel,duration:steel+" months",equipment:legacyProfile.environment}:extractWorkoutPreferences(req.body, legacyProfile);
+    const validationErrors = steel?[]:validateWorkoutPreferences(preferences);
 
     if (validationErrors.length > 0) {
       return res.status(400).json({
@@ -188,7 +190,7 @@ export const generatePlan = async (req, res, next) => {
       });
     }
 
-    const profile = buildGenerationProfile(preferences, legacyProfile);
+    const profile = steel?legacyProfile:buildGenerationProfile(preferences, legacyProfile);
     const generated = await generateWorkoutPlan(profile);
 
     const gym = req.user.gymId && (await Gym.findById(req.user.gymId));
@@ -198,7 +200,7 @@ export const generatePlan = async (req, res, next) => {
       effectiveFrom: localDate(gym?.timezone),
       createdBy: req.user._id,
       source: "ai",
-      planName: generated.planName,
+      ...(steel?{requestId:req.body.requestId}:{}),planName: generated.planName,
       goal: preferences.goal,
       level: preferences.level,
       daysPerWeek: "",

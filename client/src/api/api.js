@@ -54,7 +54,7 @@ export const registerUnauthorizedHandler = (handler) => {
 };
 
 const isAuthEndpoint = (requestUrl) =>
-  requestUrl.includes("/auth/login") ||
+  requestUrl.includes("/auth/otp/") || requestUrl.includes("/auth/login") ||
   requestUrl.includes("/auth/register") ||
   requestUrl.includes("/auth/admin-login") ||
   requestUrl.includes("/auth/firebase") ||

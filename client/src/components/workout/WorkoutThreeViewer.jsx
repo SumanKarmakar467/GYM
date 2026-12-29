@@ -212,7 +212,7 @@ export default function WorkoutThreeViewer({
             {live ? " · Select a muscle" : rear ? " · Static back view" : " · Static chest view"}
           </>
         ) : live ? (
-          "Drag to rotate · Slide to study a rep"
+          null
         ) : (
           "Static movement guide"
         )}

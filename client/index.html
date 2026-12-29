@@ -3,20 +3,6 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>
-      if (location.pathname === "/") {
-        const poster = document.createElement("link");
-        Object.assign(poster, {
-          rel: "preload",
-          as: "image",
-          fetchPriority: "high",
-          href: matchMedia("(max-width: 760px)").matches
-            ? "/images/fallbacks/dumbbell-sm.webp"
-            : "/images/fallbacks/dumbbell.webp",
-        });
-        document.head.append(poster);
-      }
-    </script>
     <meta name="theme-color" content="#08090B" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

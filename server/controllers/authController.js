@@ -1,3 +1,5 @@
+import {startLogin,issue,otpHandler} from "../services/emailLogin.js";
+import {getAccessTokenFromRequest,verifyAccessToken} from "../services/tokenService.js";
 import { active, digest, nonce } from "../services/session.js";
 import bcrypt from "bcrypt";
 import mongoose from "mongoose";
@@ -10,9 +12,6 @@ import WorkoutPlan from "../models/WorkoutPlan.js";
 import {
   REFRESH_COOKIE_NAME,
   clearAuthCookies,
-  setAuthCookies,
-  signAccessToken,
-  signRefreshToken,
   verifyRefreshToken,
 } from "../services/tokenService.js";
 import { recordActivity } from "../services/activityService.js";
@@ -241,18 +240,7 @@ const databaseUnavailableResponse = (res) =>
       "Service temporarily unavailable. The database is still starting up — please try again in a few seconds.",
   });
 
-const issueAuthTokens = async (res, user, previous) => {
-  if (!active(user)) throw Error("Account unavailable");
-  const sid = previous ? user.sessionId : nonce();
-  const access = signAccessToken(user._id, sid),
-    refresh = signRefreshToken(user._id, sid);
-  const result = await User.updateOne(
-    { _id: user._id, ...(previous ? { refreshToken: digest(previous), sessionId: sid } : {}) },
-    { $set: { sessionId: sid, refreshToken: digest(refresh) } },
-  );
-  if (!result.modifiedCount) throw Error("Session expired");
-  setAuthCookies(res, access, refresh);
-};
+export const otp=otpHandler(sanitizeUser);
 export const setup = async (req, res, next) => {
   try {
     const { token, password } = req.body;
@@ -281,7 +269,7 @@ export const setup = async (req, res, next) => {
     next(e);
   }
 };
-export const register = async (req, res) => {
+export const register = async (req, res, next) => {
   try {
     if (!isDatabaseConnected()) {
       return databaseUnavailableResponse(res);
@@ -310,6 +298,8 @@ export const register = async (req, res) => {
       return res.status(400).json({ message: "Password must be at least 8 characters." });
     }
 
+    const mobile = typeof req.body.mobile==="string"? req.body.mobile.replace(/[\s()-]/g,"").replace(/^(?:\+91)?([6-9]\d{9})$/,"+91$1"):"";
+if(!/^\+91[6-9]\d{9}$/.test(mobile))return res.status(400).json({message:"Enter a 10-digit Indian mobile number."});
     const existingUser = await User.findOne({ email }).select("+passwordHash");
     if (existingUser?.passwordHash) {
       return res.status(409).json({ message: "Email is already registered." });
@@ -323,23 +313,21 @@ export const register = async (req, res) => {
     const user = await User.create({
       name,
       email,
+      mobile,
       role: "customer",
       dietPreference,
       passwordHash,
     });
 
     if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
-    await issueAuthTokens(res, user);
-
-    await recordActivity(user._id, "register", "Registered with email and password.");
-
-    return res.status(201).json({ user: sanitizeUser(user) });
+    return startLogin(req,res,user).catch(next);
   } catch (error) {
     return res.status(500).json({ message: "Registration failed." });
   }
 };
 
-export const login = async (req, res) => {
+const dummyHash=bcrypt.hashSync(nonce(),12);
+export const login = async (req, res, next) => {
   try {
     if (!isDatabaseConnected()) {
       return databaseUnavailableResponse(res);
@@ -348,37 +336,21 @@ export const login = async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     const password = String(req.body?.password || "");
 
-    if (!email || !password) {
+    if (!email || !password || typeof req.body.password!=="string" || typeof req.body.email!=="string") {
       return res.status(400).json({ message: "Email and password are required." });
     }
 
     const user = await User.findOne({ email }).select("+passwordHash +refreshToken");
 
-    if (!user) {
-      return res.status(401).json({ message: "Invalid credentials." });
-    }
-
-    if (!user.passwordHash) {
-      return res.status(401).json({ message: "This account uses Google Sign-In. Continue with Google." });
-    }
-
-    const isMatch = await bcrypt.compare(password, user.passwordHash);
-    if (!isMatch) {
-      return res.status(401).json({ message: "Invalid credentials." });
-    }
-
-    if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
-    await issueAuthTokens(res, user);
-
-    await recordActivity(user._id, "login", "Logged in with email and password.");
-
-    return res.json({ user: sanitizeUser(user) });
+    const valid=await bcrypt.compare(password,user?.passwordHash||dummyHash);
+    if(!valid||!user?.passwordHash||!active(user)||Buffer.byteLength(password)>72||req.body.requestedRole&&req.body.requestedRole!==user.role)return res.status(401).json({message:"Invalid credentials or role."});
+    return startLogin(req,res,user).catch(next);
   } catch (error) {
     return res.status(500).json({ message: "Login failed." });
   }
 };
 
-export const demoLogin = async (req, res) => {
+export const demoLogin = async (req, res, next) => {
   try {
     if (!isDemoLoginEnabled()) {
       return res.status(404).json({ message: "Demo login is not enabled." });
@@ -390,20 +362,17 @@ export const demoLogin = async (req, res) => {
 
     const user = await ensureDemoAccount();
     if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
-    await issueAuthTokens(res, user);
-    await recordActivity(user._id, "demo_login", "Started demo session.");
-
-    return res.json({ user: sanitizeUser(user) });
+    return startLogin(req,res,user).catch(next);
   } catch (error) {
     return res.status(500).json({ message: "Demo login failed." });
   }
 };
 
 export const me = async (req, res) => {
-  return res.json({ user: sanitizeUser(req.user) });
+  return res.json({ user: sanitizeUser(req.user),expiresAt:req.user.sessionUntil });
 };
 
-export const firebaseAuth = async (req, res) => {
+export const firebaseAuth = async (req, res, next) => {
   try {
     const idToken = String(req.body?.idToken || "");
     const payload = await verifyFirebaseIdToken(idToken);
@@ -421,6 +390,7 @@ export const firebaseAuth = async (req, res) => {
       $or: [{ firebaseUid }, { email }],
     }).select("+refreshToken");
 
+    if(req.body.requestedRole && req.body.requestedRole!==(user?.role||"customer"))return res.status(401).json({message:"Invalid credentials or role."});
     if (!user) {
       user = await User.create({
         name,
@@ -454,9 +424,7 @@ export const firebaseAuth = async (req, res) => {
     }
 
     if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
-    await issueAuthTokens(res, user);
-    await recordActivity(user._id, "login", "Logged in with Google.");
-    return res.json({ user: sanitizeUser(user) });
+    return startLogin(req,res,user).catch(next);
   } catch {
     return res.status(401).json({ message: "Firebase authentication failed." });
   }
@@ -466,9 +434,10 @@ export const logout = async (req, res) => {
   try {
     const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
 
-    if (refreshToken) {
+    let sid;try{sid=verifyAccessToken(getAccessTokenFromRequest(req)).sid}catch{}
+    if (refreshToken||sid) {
       await User.updateOne(
-        { refreshToken: digest(refreshToken) },
+        { $or:[...(sid?[{sessionId:sid}]:[]),...(refreshToken?[{refreshToken:digest(refreshToken)}]:[])] },
         { $set: { refreshToken: null, sessionId: null } },
       );
     }
@@ -477,7 +446,7 @@ export const logout = async (req, res) => {
     return res.json({ message: "Logged out." });
   } catch {
     clearAuthCookies(res);
-    return res.json({ message: "Logged out." });
+    return res.status(503).json({ message: "Could not revoke session." });
   }
 };
 
@@ -490,13 +459,13 @@ export const refresh = async (req, res) => {
     }
 
     const decoded = verifyRefreshToken(refreshToken);
-    const user = await User.findById(decoded.id).select("+refreshToken +sessionId");
+    const user = await User.findById(decoded.id).select("+refreshToken +sessionId +sessionRole +sessionUntil +passwordHash");
 
     if (req.headers["x-gymforge-user"] && req.headers["x-gymforge-user"] !== decoded.id)
       return res.sendStatus(403);
     if (
       !user ||
-      decoded.type !== "refresh" ||
+      user.sessionRole!==user.role||!(user.sessionUntil>Date.now())||decoded.type !== "refresh" ||
       !decoded.sid ||
       decoded.sid !== user.sessionId ||
       user.refreshToken !== digest(refreshToken)
@@ -506,7 +475,7 @@ export const refresh = async (req, res) => {
     }
 
     if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
-    await issueAuthTokens(res, user, refreshToken);
+    await issue(res, user, refreshToken);
 
     return res.json({ user: sanitizeUser(user) });
   } catch {
@@ -535,13 +504,13 @@ export const changePassword = async (req, res) => {
     }
 
     if (!user.passwordHash) {
-      user.sessionId = null;
+      user.pendingLogin=undefined;user.sessionId = null;
       user.refreshToken = null;
       user.resetHash = undefined;
       user.resetExpires = undefined;
       user.passwordHash = await bcrypt.hash(newPassword, 12);
       await user.save();
-      await issueAuthTokens(res, user);
+      clearAuthCookies(res);
       return res.json({ message: "Password added successfully." });
     }
 
@@ -554,13 +523,13 @@ export const changePassword = async (req, res) => {
       return res.status(401).json({ message: "Old password is incorrect." });
     }
 
-    user.sessionId = null;
+    user.pendingLogin=undefined;user.sessionId = null;
     user.refreshToken = null;
     user.resetHash = undefined;
     user.resetExpires = undefined;
     user.passwordHash = await bcrypt.hash(newPassword, 12);
     await user.save();
-    await issueAuthTokens(res, user);
+    clearAuthCookies(res);
     return res.json({ message: "Password updated successfully." });
   } catch {
     return res.status(500).json({ message: "Failed to update password." });
@@ -590,18 +559,12 @@ export const googleAuthUnavailable = (req, res) => {
   return res.status(503).json({ message: "Google OAuth is not configured on this server." });
 };
 
-export const googleCallback = async (req, res) => {
+export const googleCallback = async (req, res, next) => {
   try {
     const user = await User.findById(req.user._id).select("+refreshToken");
 
     if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
-    await issueAuthTokens(res, user);
-
-    const frontendUrl = getFrontendUrl();
-    const destination =
-      user.role === "customer" && !user.isOnboarded ? "/onboarding" : "/" + user.role + "/dashboard";
-
-    return res.redirect(`${frontendUrl}${destination}`);
+    return startLogin(req,res,user).catch(next);
   } catch {
     const frontendUrl = getFrontendUrl();
     return res.redirect(`${frontendUrl}/login?error=google_callback_failed`);

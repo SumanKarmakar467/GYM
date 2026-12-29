@@ -1,0 +1,69 @@
+﻿.crimson .verify-panel .login-form-wrap {
+  margin: 4vh auto;
+  max-width: 470px;
+  text-align: center;
+  padding: clamp(14px, 4vw, 40px);
+}
+.crimson .verify-panel .eyebrow {
+  justify-content: center;
+}
+.crimson .verify-panel h2 {
+  margin: 18px 0;
+  font-size: clamp(24px, 4vw, 36px);
+  letter-spacing: -0.04em;
+}
+.crimson .verify-panel p {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  margin: 14px 0;
+}
+.crimson .verify-panel p[role="alert"] {
+  color: #ff8585;
+}
+.crimson .verify-panel .code-slots {
+  margin: auto;
+  max-width: 100%;
+}
+.crimson .verify-panel button:not(.btn) {
+  color: var(--text);
+  min-height: 44px;
+  background: none;
+  border: 0;
+  padding: 8px;
+  cursor: pointer;
+}
+.crimson .verify-panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.crimson .verify-panel .code-slots__input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  padding: 0;
+}
+@media (max-width: 390px) {
+  .crimson .verify-panel.auth-inner {
+    padding-inline: 12px;
+  }
+  .crimson .verify-panel .code-slots {
+    --cs-gap: 3px !important;
+  }
+}
+
+.crimson .verify-panel .login-form-wrap form {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.crimson .verify-panel.auth-inner {
+  width: min(100%, 900px);
+  margin-inline: auto;
+  box-sizing: border-box;
+  display: block;
+}
+.crimson .verify-panel .login-form-wrap {
+  width: 100%;
+  min-width: 0;
+}

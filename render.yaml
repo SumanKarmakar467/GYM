@@ -3,9 +3,18 @@ services:
     name: gymforge-server
     env: node
     rootDir: server
-    buildCommand: npm install
+    buildCommand: npm ci --omit=dev
+    healthCheckPath: /api/health/ready
     startCommand: npm start
     envVars:
+      - key: REDIS_URL
+        sync: false
+      - key: OTP_HMAC_SECRET
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: SMTP_FROM
+        sync: false
       - key: MONGO_URI
         sync: false
       - key: JWT_SECRET

@@ -85,7 +85,7 @@ const ProfilePage = () => {
         newPassword: passwordForm.newPassword
       });
       toast.success(hasPassword ? "Password updated." : "Password added.");
-      setProfile((prev) => (prev ? { ...prev, hasPassword: true } : prev));
+      setUser(null);navigate("/login",{replace:true});
       setPasswordForm({ oldPassword: "", newPassword: "", confirmPassword: "" });
     } catch (error) {
       toast.error(error.response?.data?.message || "Failed to update password.");

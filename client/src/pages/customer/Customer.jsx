@@ -367,7 +367,7 @@ export default function Customer({ page, data: d, save }) {
               outstanding: bill(d.invoices.reduce((n, i) => n + i.outstanding, 0)),
             }}
           />
-          <GoldenActivityRings data={d} user={user} />
+
           <div className="gf-pair">
             <Panel title="Today’s workout">
               <p>

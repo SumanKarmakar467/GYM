@@ -1,4 +1,7 @@
+import {steelPlan} from "./steelPlan.js";
 import Anthropic from "@anthropic-ai/sdk";
+
+
 
 const dayTemplates = [
   ["Monday", "Push Strength"],
@@ -107,33 +110,7 @@ const normalizePlan = (candidate, profile) => {
   };
 };
 
-const buildFallbackPlan = (profile) => {
-  const weeks = Array.from({ length: profile.durationWeeks }).map((_, weekIndex) => ({
-    weekNumber: weekIndex + 1,
-    theme: weekIndex < 2 ? "Foundation" : weekIndex < 6 ? "Progressive Overload" : "Performance Peak",
-    days: dayTemplates.map(([dayName, focus], dayIndex) => ({
-      dayName,
-      focus,
-      isRestDay: dayIndex === 6,
-      warmup: "5 min light cardio + dynamic mobility",
-      exercises:
-        dayIndex === 6
-          ? []
-          : [
-              { name: "Compound Main Lift", sets: 4, reps: "6-10", rest: "90s", notes: "RPE 7-8" },
-              { name: "Accessory Lift A", sets: 3, reps: "8-12", rest: "75s", notes: "Controlled tempo" },
-              { name: "Accessory Lift B", sets: 3, reps: "10-15", rest: "60s", notes: "Full range of motion" },
-              { name: "Core / Finisher", sets: 3, reps: "30-45s", rest: "45s", notes: "Keep form strict" }
-            ],
-      cooldown: "5 min static stretching and breathwork"
-    }))
-  }));
-
-  return {
-    planName: `${profile.goal.toUpperCase()} Transformation Blueprint`,
-    weeks
-  };
-};
+const buildFallbackPlan = steelPlan;
 
 const parseJsonPayload = (rawText) => {
   const firstBrace = rawText.indexOf("{");
@@ -148,7 +125,7 @@ const parseJsonPayload = (rawText) => {
 
 const callClaude = async (client, prompt, maxTokens = 8000) => {
   const response = await client.messages.create({
-    model: "claude-sonnet-4-20250514",
+    model: process.env.FORGE_MODEL || "claude-sonnet-4-20250514",
     max_tokens: maxTokens,
     temperature: 0.3,
     messages: [{ role: "user", content: prompt }]
@@ -160,6 +137,17 @@ const callClaude = async (client, prompt, maxTokens = 8000) => {
 
 const generateWorkoutPlan = async (profile) => {
   const fallbackPlan = buildFallbackPlan(profile);
+  if(profile.durationMonths){
+    if(!process.env.ANTHROPIC_API_KEY)return fallbackPlan;
+    // Keep the vetted movements, loading and recovery. The model may only order exercises.
+    const sessions=fallbackPlan.weeks[0].days.map(d=>d.exercises.map(e=>e.guideId))
+    const prompt="Order each session's exercises for "+profile.goal+" at "+profile.experienceLevel+" level. Return JSON only: {\"days\": [ ... ]}. Preserve all seven arrays and every ID in each. Do not move exercises between days. "+JSON.stringify(sessions)
+    const response=await callClaude(new Anthropic({apiKey:process.env.ANTHROPIC_API_KEY,maxRetries:0,timeout:20000}),prompt,500)
+    const {days}=parseJsonPayload(response)
+    if(!Array.isArray(days)||days.length!==7||sessions.some((ids,i)=>!Array.isArray(days[i])||JSON.stringify([...ids].sort())!==JSON.stringify([...days[i]].sort())))throw Error("Invalid workout order")
+    for(const week of fallbackPlan.weeks)week.days.forEach((day,i)=>day.exercises.sort((a,b)=>days[i].indexOf(a.guideId)-days[i].indexOf(b.guideId)))
+    return fallbackPlan
+  }
 
   if (!process.env.ANTHROPIC_API_KEY) {
     return fallbackPlan;

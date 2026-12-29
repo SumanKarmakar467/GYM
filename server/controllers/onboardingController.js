@@ -4,9 +4,9 @@ import {isLocalDataFallbackActive} from "../utils/localModel.js";
 import OnboardingProfile from "../models/OnboardingProfile.js";
 import { recordActivity } from "../services/activityService.js";
 
-const validGoals = ["bodybuilder", "calisthenics", "powerlifter", "crossfit", "athlete"];
+const validGoals = ["bodybuilder", "calisthenics", "powerlifter", "crossfit", "athlete","lean"];
 const validGenders = ["male", "female", "other"];
-const validEnvironments = ["gym", "home"];
+const validEnvironments = ["gym", "home","mixed"];
 const validDurations = [4, 8, 12, 24];
 const validDietPreferences = ["veg", "non-veg"];
 
@@ -17,14 +17,15 @@ const normalizePayload = (body = {}) => ({
   gender: String(body.gender || "").toLowerCase(),
   goal: String(body.goal || "").toLowerCase(),
   environment: String(body.environment || "").toLowerCase(),
-  durationWeeks: Number(body.durationWeeks),
+  durationWeeks: body.durationMonths!=null?Math.round(Number(body.durationMonths)*4.35):Number(body.durationWeeks),
+ durationMonths:body.durationMonths==null?null:Number(body.durationMonths),guideAvatar:body.guideAvatar,experienceLevel:body.experienceLevel,
   dietPreference: String(body.dietPreference || "veg").toLowerCase()
 });
 
 const getProfileValidationErrors = (payload) => {
   const errors = [];
 
-  if (!Number.isFinite(payload.age) || payload.age < 13 || payload.age > 100) {
+  if (!Number.isInteger(payload.age) || payload.age < 13 || payload.age > 100) {
     errors.push("Age must be between 13 and 100.");
   }
 
@@ -48,7 +49,7 @@ const getProfileValidationErrors = (payload) => {
     errors.push("Environment must be gym or home.");
   }
 
-  if (!validDurations.includes(payload.durationWeeks)) {
+  if(payload.durationMonths!=null){if(!Number.isInteger(payload.durationMonths)||payload.durationMonths<1||payload.durationMonths>120||!["male","female"].includes(payload.guideAvatar)||!["Beginner","Intermediate","Advanced"].includes(payload.experienceLevel))errors.push("Check duration, avatar and training experience.")}else if (!validDurations.includes(payload.durationWeeks)) {
     errors.push("Duration must be 4, 8, 12, or 24 weeks.");
   }
 
@@ -79,7 +80,7 @@ export const saveOnboardingProfile = async (req, res) => {
       if(session&&prior&&prior.weightKg!==payload.weightKg){
         await new WeightLog({customerId:userId,recordedBy:userId,weightKg:payload.weightKg,notes:"Onboarding update"}).save({session})
       }
-      req.user.isOnboarded=true;req.user.dietPreference=payload.dietPreference
+      if(!payload.durationMonths)req.user.isOnboarded=true;req.user.dietPreference=payload.dietPreference
       await req.user.save({session})
       return profile
     }

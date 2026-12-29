@@ -8,7 +8,7 @@ const PageTransition = ({ children }) => {
   return (
     <AnimatePresence initial={false}>
       <motion.div
-        key={location.pathname}
+        key={location.pathname.match(/^\/(customer|trainer|owner)\//)?.[1] || location.pathname}
         initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{opacity:0,transition:{duration:0}}}

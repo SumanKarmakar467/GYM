@@ -239,7 +239,7 @@ export default function Trainer(props) {
             </div>
             <Link to="/trainer/workouts/create">+ Build workout</Link>
           </div>
-          <GoldenAthleteNetwork customers={d.customers} />
+
           <Stats
             items={{
               assigned: d.customers.length,

@@ -64,7 +64,7 @@ export async function reset(req, res, next) {
       { ...query, resetExpires: { $gt: new Date() } },
       {
         $set: { passwordHash, sessionId: null, refreshToken: null },
-        $unset: { resetHash: 1, resetExpires: 1 },
+        $unset: { resetHash: 1, resetExpires: 1, pendingLogin:1 },
       },
     );
     if (!user) return invalid();

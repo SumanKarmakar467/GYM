@@ -18,26 +18,42 @@ const refreshCookieOptions = {
   httpOnly: true,
   secure: isProduction,
   sameSite: isProduction ? "none" : "lax",
-  maxAge: 7 * 24 * 60 * 60 * 1000,
+  maxAge: 24 * 60 * 60 * 1000,
 };
 
-export const signAccessToken = (userId, sid) =>
-  jwt.sign({ sid, jti: randomUUID(), id: String(userId), type: "access" }, process.env.JWT_SECRET, {
-    expiresIn: "15m",
+export const signAccessToken = (userId, sid, until) =>
+  jwt.sign(
+    { sid, jti: randomUUID(), id: String(userId), type: "access" },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: Math.min(900, Math.floor((until - Date.now()) / 1000)),
+    },
+  );
+
+export const signRefreshToken = (userId, sid, until) =>
+  jwt.sign(
+    { sid, jti: randomUUID(), id: String(userId), type: "refresh" },
+    process.env.JWT_REFRESH_SECRET,
+    {
+      expiresIn: Math.floor((until - Date.now()) / 1000),
+    },
+  );
+
+export const verifyAccessToken = (token) =>
+  jwt.verify(token, process.env.JWT_SECRET);
+
+export const verifyRefreshToken = (token) =>
+  jwt.verify(token, process.env.JWT_REFRESH_SECRET);
+
+export const setAuthCookies = (res, accessToken, refreshToken, until) => {
+  res.cookie(ACCESS_COOKIE_NAME, accessToken, {
+    ...accessCookieOptions,
+    maxAge: Math.min(900000, until - Date.now()),
   });
-
-export const signRefreshToken = (userId, sid) =>
-  jwt.sign({ sid, jti: randomUUID(), id: String(userId), type: "refresh" }, process.env.JWT_REFRESH_SECRET, {
-    expiresIn: "7d",
+  res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
+    ...refreshCookieOptions,
+    maxAge: until - Date.now(),
   });
-
-export const verifyAccessToken = (token) => jwt.verify(token, process.env.JWT_SECRET);
-
-export const verifyRefreshToken = (token) => jwt.verify(token, process.env.JWT_REFRESH_SECRET);
-
-export const setAuthCookies = (res, accessToken, refreshToken) => {
-  res.cookie(ACCESS_COOKIE_NAME, accessToken, accessCookieOptions);
-  res.cookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions);
 };
 
 export const clearAuthCookies = (res) => {
