@@ -5,7 +5,7 @@ import { SceneBoundary } from "./SceneFallback";
 const EnergyField = lazy(() => import("./EnergyField"));
 export default function GlobalBackground() {
   const role = useLocation().pathname.split("/")[1];
-  return role && !["login","verify","register","onboarding","customer","owner","trainer"].includes(role) ? <PageBackground role={role} /> : null;
+  return role && !["login","verify","register","forgot-password","reset-password","onboarding","customer","owner","trainer"].includes(role) ? <PageBackground role={role} /> : null;
 }
 function PageBackground({ role }) {
   const ref = useRef(null),

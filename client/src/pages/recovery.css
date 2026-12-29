@@ -1,0 +1,136 @@
+.crimson .recovery-view {
+  display: grid;
+  place-items: center;
+  min-height: calc(100svh - 80px);
+  padding: 36px 5% 72px;
+}
+.crimson .recovery-view .terrain-motion {
+  display: inline-flex;
+}
+.crimson .recovery-card {
+  width: min(100%, 480px);
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  padding: clamp(24px, 5vw, 42px) clamp(18px, 5vw, 38px) 26px;
+  background: radial-gradient(ellipse at top, rgba(var(--accent-rgb), .09), transparent 52%), var(--panel);
+  box-shadow: 0 24px 80px #0005;
+}
+.crimson .recovery-badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 66px;
+  height: 66px;
+  margin: 5px auto 28px;
+  color: var(--accent);
+  background: var(--shade);
+  border: 1px solid rgba(var(--accent-rgb), .36);
+  border-radius: 50%;
+  box-shadow: 0 0 36px rgba(var(--accent-rgb), .14);
+}
+.crimson .recovery-badge::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+  border: 1px solid rgba(var(--accent-rgb), .15);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+}
+.crimson .recovery-card .eyebrow { justify-content: center; }
+.crimson .recovery-card h1 {
+  font-size: clamp(25px, 5vw, 34px);
+  line-height: 1.12;
+  letter-spacing: -.045em;
+  margin: 12px 0;
+}
+.crimson .recovery-card p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0 auto 26px;
+  max-width: 36ch;
+}
+.crimson .recovery-card form { text-align: left; }
+.crimson .recovery-card input:not([type="checkbox"]) { font-size: 16px; }
+.crimson .recovery-card .password-input input { padding-right: 64px; }
+.crimson .recovery-card [role="alert"] {
+  color: #ff9390;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.crimson .recovery-return, .crimson .recovery-retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.crimson .recovery-return:hover, .crimson .recovery-retry { color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .crimson .recovery-card { animation: recovery-rise .45s ease-out; }
+  .crimson .recovery-badge::before { animation: recovery-orbit 7s linear infinite; }
+  .crimson.motion-paused .recovery-badge::before { animation-play-state: paused; }
+  .crimson .recovery-badge svg { animation: recovery-rise .4s ease-out; }
+}
+@keyframes recovery-rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes recovery-orbit {
+  to { transform: rotate(360deg); }
+}
+
+.crimson .recovery-waves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  color: var(--accent);
+  fill: none;
+  stroke: url(#recovery-steel);
+  background:
+    radial-gradient(ellipse 36% 32% at 8% 42%, rgba(var(--accent-rgb), .13), transparent),
+    radial-gradient(ellipse 36% 32% at 92% 55%, rgba(var(--accent-rgb), .12), transparent);
+}
+.crimson .recovery-waves path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: .85;
+  opacity: .26;
+}
+.crimson .recovery-waves path:nth-of-type(7n) {
+  stroke-dasharray: 5 45;
+  stroke-width: 1.7;
+  opacity: .88;
+  filter: drop-shadow(0 0 4px currentColor);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .crimson .recovery-waves { animation: recovery-drift 9s ease-in-out infinite alternate; }
+  .crimson .recovery-waves path:nth-of-type(7n) {
+    animation: recovery-trace 8s linear infinite;
+  }
+  .crimson .recovery-waves path:nth-of-type(14n) {
+    animation-direction: reverse;
+    animation-duration: 12s;
+  }
+}
+@keyframes recovery-drift {
+  from { transform: translateY(-5%) rotate(-3deg) scale(1.12); }
+  to { transform: translateY(5%) rotate(3deg) scale(1.12); }
+}
+@keyframes recovery-trace {
+  to { stroke-dashoffset: -50; }
+}
+@media (max-width: 600px) {
+  .crimson .recovery-waves {
+    width: 170%;
+    left: -35%;
+    height: 100%;
+    rotate: 90deg;
+  }
+}
