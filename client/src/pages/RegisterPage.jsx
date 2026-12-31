@@ -34,6 +34,7 @@ const RegisterPage = () => {
   const navigate = useNavigate();
   const { user, register, loginWithGoogle } = useAuth();
   const [submitting, setSubmitting] = useState(false);
+  const [failure, setFailure] = useState(null);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -59,6 +60,7 @@ const RegisterPage = () => {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
+    setFailure(null);
     const name = form.name.trim();
     const email = form.email.trim();
     const password = form.password;
@@ -115,7 +117,7 @@ const RegisterPage = () => {
       } else {
         message = serverMessage || "Registration failed. Please try again.";
       }
-      toast.error(message);
+      setFailure({ status, message });
     } finally {
       setSubmitting(false);
     }
@@ -141,7 +143,13 @@ const RegisterPage = () => {
   const field = (name) => ({
     name,
     value: form[name],
-    onChange: (e) => setForm({ ...form, [name]: e.target.value }),
+    onChange: (e) => {
+      const raw = e.target.value;
+      const value = name === "mobile" || name === "confirmMobile"
+        ? raw.replace(/[\s()-]/g, "").replace(/^\+91/, "")
+        : raw;
+      setForm({ ...form, [name]: value });
+    },
   });
   return (
     <PublicShell>
@@ -156,7 +164,7 @@ const RegisterPage = () => {
               <span className="mini-line"></span> CUSTOMER MEMBERSHIP
             </div>
             <h1>
-              Your next
+              Your next{" "}
               <br />
               chapter
               <br />
@@ -224,7 +232,7 @@ const RegisterPage = () => {
                       type="tel"
                       autoComplete="tel-national"
                       placeholder="10-digit mobile number"
-                      maxLength={10}
+                      maxLength={20}
                       inputMode="numeric"
                       pattern="[6-9][0-9]{9}"
                       required
@@ -241,7 +249,7 @@ const RegisterPage = () => {
                       type="tel"
                       autoComplete="off"
                       placeholder="Retype mobile number"
-                      maxLength={10}
+                      maxLength={20}
                       inputMode="numeric"
                       pattern="[6-9][0-9]{9}"
                       required
@@ -317,8 +325,14 @@ const RegisterPage = () => {
                   </div>
                 </div>
               </div>
+              {failure && (
+                <p role="alert" className="signup-error">
+                  {failure.message}{" "}
+                  {failure.status === 409 && <><Link to="/login#customer">Sign in</Link> or <Link to="/forgot-password">reset password</Link></>}
+                </p>
+              )}
               <button
-                className="btn primary form-submit"
+                className="btn primary form-submit" aria-busy={submitting}
                 type="submit"
                 disabled={submitting}
               >

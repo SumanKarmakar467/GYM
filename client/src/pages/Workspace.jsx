@@ -1,3 +1,4 @@
+import DownloadAppButton from "../components/DownloadAppButton";
 import Steel, { Logo, MotionToggle } from "../components/crimson/Steel";
 import Dashboard from "../components/crimson/Dashboard";
 import Forge, {
@@ -152,6 +153,7 @@ function Layout({ role, page, children, data }) {
           })}
         </nav>
         <div className="workspace-sidebar-bottom">
+          <DownloadAppButton />
           <NavLink to="/">Public website</NavLink>
           <span className="sidebar-session">
             <span className="live-dot" />
@@ -269,7 +271,7 @@ export default function Workspace({ role, legacy }) {
                   {query.isError && query.error.response?.status === 403 ? (
                     <ErrorState error={query.error} retry={query.refetch} />
                   ) : query.data ? (
-                    <>
+                    <div className="workspace-ready">
                       {page === "dashboard" && (
                         <Dashboard user={user} data={query.data} />
                       )}
@@ -293,7 +295,7 @@ export default function Workspace({ role, legacy }) {
                           </div>
                         </div>
                       )}
-                    </>
+                    </div>
                   ) : query.isError ? (
                     <ErrorState error={query.error} retry={query.refetch} />
                   ) : (

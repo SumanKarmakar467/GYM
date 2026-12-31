@@ -103,7 +103,7 @@ export default function Recovery() {
                 </div>
               )}
               {message && <div role="alert">{message}</div>}
-              <button className="btn primary form-submit" disabled={busy}>
+              <button className="btn primary form-submit" aria-busy={busy} disabled={busy}>
                 {busy ? (reset ? "Updating..." : "Sending...") : (reset ? "Update password" : "Email reset link")}
                 <ArrowRight size={18} aria-hidden="true" />
               </button>

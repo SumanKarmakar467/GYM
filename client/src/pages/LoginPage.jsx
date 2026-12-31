@@ -244,7 +244,7 @@ const LoginPage = () => {
                   </button>
                 </div>
                 <button
-                  className="btn primary form-submit"
+                  className="btn primary form-submit" aria-busy={submitting}
                   type="submit"
                   disabled={submitting}
                 >

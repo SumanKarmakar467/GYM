@@ -1,71 +1,13 @@
-import { createCanvas } from "canvas";
-import { writeFileSync, mkdirSync } from "fs";
-import { fileURLToPath } from "url";
-import path from "path";
+import sharp from "sharp";
+import { fileURLToPath } from "node:url";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const sizes = [72, 96, 128, 144, 152, 192, 384, 512];
-
-mkdirSync(path.join(__dirname, "../public/icons"), { recursive: true });
-
-sizes.forEach((size) => {
-  const canvas = createCanvas(size, size);
-  const ctx = canvas.getContext("2d");
-  const r = size * 0.18;
-
-  // Background
-  ctx.fillStyle = "#0a0a0a";
-  ctx.beginPath();
-  ctx.moveTo(r, 0);
-  ctx.lineTo(size - r, 0);
-  ctx.quadraticCurveTo(size, 0, size, r);
-  ctx.lineTo(size, size - r);
-  ctx.quadraticCurveTo(size, size, size - r, size);
-  ctx.lineTo(r, size);
-  ctx.quadraticCurveTo(0, size, 0, size - r);
-  ctx.lineTo(0, r);
-  ctx.quadraticCurveTo(0, 0, r, 0);
-  ctx.closePath();
-  ctx.fill();
-
-  // Orange accent bar at top
-  ctx.fillStyle = "#f97316";
-  ctx.fillRect(size * 0.12, size * 0.08, size * 0.76, size * 0.06);
-
-  // "GYM" text in white
-  ctx.fillStyle = "#ffffff";
-  ctx.font = `900 ${size * 0.22}px Arial Black, sans-serif`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("GYM", size * 0.5, size * 0.42);
-
-  // "FORGE" text in orange
-  ctx.fillStyle = "#f97316";
-  ctx.font = `900 ${size * 0.18}px Arial Black, sans-serif`;
-  ctx.fillText("FORGE", size * 0.5, size * 0.65);
-
-  // Orange accent bar at bottom
-  ctx.fillStyle = "#f97316";
-  ctx.fillRect(size * 0.12, size * 0.84, size * 0.76, size * 0.04);
-
-  const buffer = canvas.toBuffer("image/png");
-  const outPath = path.join(__dirname, `../public/icons/icon-${size}.png`);
-  writeFileSync(outPath, buffer);
-  console.log(`Generated icon-${size}.png`);
-});
-
-// Also generate apple-touch-icon (180x180)
-const canvas = createCanvas(180, 180);
-const ctx = canvas.getContext("2d");
-ctx.fillStyle = "#0a0a0a";
-ctx.fillRect(0, 0, 180, 180);
-ctx.fillStyle = "#ffffff";
-ctx.font = "900 40px Arial Black, sans-serif";
-ctx.textAlign = "center";
-ctx.textBaseline = "middle";
-ctx.fillText("GYM", 90, 75);
-ctx.fillStyle = "#f97316";
-ctx.font = "900 32px Arial Black, sans-serif";
-ctx.fillText("FORGE", 90, 118);
-writeFileSync(path.join(__dirname, "../public/apple-touch-icon.png"), canvas.toBuffer("image/png"));
-console.log("Generated apple-touch-icon.png");
+// The header barbell, inset to fit Android's circular maskable safe area.
+const mark = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
+  <rect width="100" height="100" fill="#ef4a43"/>
+  <path d="M23 31v38M35 21v58M65 21v58M77 31v38M35 50h30"
+    stroke="#0b0c0e" stroke-width="8" stroke-linecap="round"/>
+</svg>`);
+for (const size of [72, 96, 128, 144, 152, 180, 192, 384, 512]) {
+  const name = size === 180 ? "apple-touch-icon.png" : "icons/icon-" + size + ".png";
+  await sharp(mark).resize(size).png().toFile(fileURLToPath(new URL("../public/" + name, import.meta.url)));
+}

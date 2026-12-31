@@ -3,7 +3,7 @@ import GlobalBackground from "./components/three/GlobalBackground";
 import { Suspense, lazy } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
-import InstallBanner from "./components/InstallBanner";
+import "./hooks/usePWAInstall";
 import PageLoader from "./components/PageLoader";
 import PageTransition from "./components/PageTransition";
 import PWAUpdatePrompt from "./components/PWAUpdatePrompt";
@@ -32,7 +32,7 @@ const App = () => {
   return (
     <ErrorBoundary>
       <GlobalBackground />
-      <InstallBanner />
+
       <PWAUpdatePrompt />
       <PageTransition>
         <Suspense fallback={<PageLoader />}>

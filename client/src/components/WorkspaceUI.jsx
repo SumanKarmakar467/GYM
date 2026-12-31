@@ -272,7 +272,7 @@ export function Form({ children, submit, action = "Save", reset = false }) {
       }}
     >
       {children}
-      <button className="gf-primary" disabled={busy}>
+      <button className="gf-primary" aria-busy={busy} disabled={busy}>
         {busy ? "Saving..." : action}
       </button>
     </form>

@@ -1759,3 +1759,101 @@
  .steel .intake-photo img {transition:transform .25s}
  .steel .onboard-option:hover img {transform:scale(1.04)}
 }
+
+.steel .status-track {
+  position: relative;
+  display: flex;
+  max-width: 100%;
+  width: min(100%, 620px);
+  margin: 14px 0;
+  border-radius: 22px;
+  background: #0b0c0e;
+  overflow-x: auto;
+  isolation: isolate;
+}
+.steel .status-track > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: max(20%, 100px);
+  background: var(--accent);
+  border-radius: inherit;
+  z-index: -1;
+}
+.steel .gf-content .status-track button {
+  flex: 0 0 max(20%, 100px);
+  min-width: 0;
+  padding: 0;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  text-transform: capitalize;
+  color: var(--text);
+  font-weight: 600;
+  outline-offset: -4px;
+  border-radius: 22px;
+}
+.steel .status-track button[aria-pressed=true] { color: #090a0c; }
+.steel .gf-content .price-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  font-weight: 600;
+  min-height: 44px;
+  margin: 8px 0;
+}
+.steel .price-switch span {
+  display: flex;
+  align-items: center;
+  width: 42px;
+  height: 24px;
+  border-radius: 20px;
+  padding: 3px;
+  background: #464850;
+}
+.steel .price-switch span::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+}
+.steel .price-switch[aria-checked=true] span { background: var(--accent); }
+.steel .price-switch[aria-checked=true] span::before { transform: translateX(18px); }
+.steel .plan-price { display: inline-block; font-variant-numeric: tabular-nums; }
+.steel .gf-content .hold-access {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  min-height: 44px;
+  white-space: nowrap;
+  color: #fff;
+  background: #23171a;
+  border: 1px solid #863936;
+  font-weight: 600;
+}
+.steel .hold-access span { position: relative; }
+.steel .hold-access[data-holding=true]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #a32925;
+  transform-origin: left;
+  animation: gf-hold var(--hold-time) linear;
+}
+@keyframes gf-hold { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .steel:not(.motion-paused) .workspace-ready,
+  .steel:not(.motion-paused) .plan-price { animation: gf-handoff 240ms ease-out; }
+  .steel:not(.motion-paused) .status-track > span { transition: transform 290ms cubic-bezier(.2,.85,.25,1); }
+  .steel:not(.motion-paused) .price-switch span::before { transition: transform 230ms ease; }
+  .steel:not(.motion-paused) .price-switch:active span::before { scale: 1.25 .85; }
+  .steel:not(.motion-paused) .price-switch span { transition: background .2s; }
+}
+@keyframes gf-handoff {
+  from { opacity: .25; transform: translateY(5px); }
+}

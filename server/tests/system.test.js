@@ -307,6 +307,34 @@ test("isolated replica set API", async (t) => {
       "+mobile",
     );
     assert.equal(account.mobile, "+919000000001");
+    const retry = { ...signup, mobile: "9000000001" };
+    await agent()("auth/register", { ...retry, password: randomUUID() }, 409);
+    await agent()("auth/register", retry, 429);
+    assert.equal(await User.countDocuments({ email: signup.email }), 1);
+    const sender = process.env.SMTP_FROM;
+    try {
+      process.env.SMTP_FROM = "GymForge <onboarding@resend.dev>";
+      const blocked = { ...retry, email: "unreachable@example.org" };
+      await agent()("auth/register", blocked, 503);
+      assert.equal(await User.countDocuments({ email: blocked.email }), 0);
+    } finally {
+      process.env.SMTP_FROM = sender;
+    }
+    const interrupted = { ...retry, email: "interrupted@example.org" };
+    const transport = nodemailer.createTransport;
+    try {
+      process.env.OTP_RESEND_COOLDOWN_SECONDS = "1";
+      nodemailer.createTransport = () => ({ sendMail: async () => { throw Error("offline"); } });
+      await agent()("auth/register", interrupted, 503);
+    } finally {
+      nodemailer.createTransport = transport;
+      delete process.env.OTP_RESEND_COOLDOWN_SECONDS;
+    }
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    const resume = agent();
+    await resume("auth/register", interrupted, 202);
+    await resume("auth/otp/verify", { code: inbox.get(interrupted.email) }, 200);
+    assert.equal(await User.countDocuments({ email: interrupted.email }), 1);
     await c("auth/login", { email: customer.email, password: "wrong" }, 401);
     await agent()(
       "auth/login",

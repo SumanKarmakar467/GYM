@@ -28,13 +28,13 @@ export default defineConfig({
         name: "GymForge — Training & Gym Management",
         short_name: "GymForge",
         description: "AI-powered workout plans, habit tracking, and motivation for athletes who mean it.",
-        theme_color: "#E9B668",
-        background_color: "#08090B",
+        theme_color: "#0b0c0e",
+        background_color: "#0b0c0e",
         display: "standalone",
         display_override: ["standalone", "minimal-ui"],
         scope: "/",
         start_url: "/?source=pwa",
-        orientation: "portrait-primary",
+        orientation: "any",
         categories: ["fitness", "health", "lifestyle"],
         lang: "en",
         dir: "ltr",
@@ -90,7 +90,7 @@ export default defineConfig({
       },
       workbox: {
         // Get the current HTML from Vercel on each navigation. Assets are content-hashed.
-        globPatterns: ["icons/*.png"],
+        globPatterns: ["icons/*.png", "offline.html"],
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
@@ -99,6 +99,11 @@ export default defineConfig({
         importScripts: ["/clear-private.js"],
         runtimeCaching: [
           { urlPattern: ({ url }) => url.pathname.startsWith("/api/"), handler: "NetworkOnly" },
+          {
+            urlPattern: ({ request }) => request.mode === "navigate",
+            handler: "NetworkOnly",
+            options: { precacheFallback: { fallbackURL: "/offline.html" } },
+          },
         ],
       },
     }),

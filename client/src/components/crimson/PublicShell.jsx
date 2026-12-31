@@ -1,3 +1,4 @@
+import DownloadAppButton from "../DownloadAppButton";
 import {
   useState,
   useLayoutEffect, useEffect,
@@ -49,6 +50,30 @@ export function Icon({ role }) {
 }
 function Header() {
   const [open, setOpen] = useState(false);
+  const trigger = useRef(null);
+  const navigation = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    navigation.current.querySelector("a").focus();
+    const closeOutside = (event) => {
+      if (!navigation.current.contains(event.target) && !trigger.current.contains(event.target))
+        setOpen(false);
+    };
+    const escape = (event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current.focus();
+      }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("focusin", closeOutside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("focusin", closeOutside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
   const { pathname, hash } = useLocation();
   const active = pathname === "/" ? hash.slice(1) || "home" : "";
   return (
@@ -76,6 +101,8 @@ function Header() {
           </span>
         </Link>
         <nav
+          ref={navigation}
+          id="site-navigation"
           aria-label="Main navigation"
           className={open ? "main-nav open" : "main-nav"}
         >
@@ -109,9 +136,7 @@ function Header() {
           </Link>
         </nav>
         <div className="nav-actions">
-          <span className="selected-theme" title="Crimson Steel color palette">
-            <span className="palette-dot"></span> Crimson Steel
-          </span>
+          <DownloadAppButton />
           <Link className="nav-login" to="/login">
             Log in
           </Link>
@@ -120,10 +145,17 @@ function Header() {
           </Link>
           <button
             id="mobileMenu"
+            ref={trigger}
+            aria-controls="site-navigation"
             className="mobile-menu"
             aria-label="Toggle navigation"
             aria-expanded={open}
-            onClick={() => setOpen(!open)}
+            onClick={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              const left = event.currentTarget.closest("header").getBoundingClientRect().left;
+              navigation.current.style.transformOrigin = (box.left + box.width / 2 - left) + "px 0";
+              setOpen(!open);
+            }}
           >
             ☰
           </button>

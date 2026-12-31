@@ -1,3 +1,4 @@
+import { AccessButton, StatusFilter, PlanPrices } from "./Controls";
 import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -9,7 +10,6 @@ import {
   DataTable,
   Chart,
   StatusIndicator,
-  ConfirmDialog,
   money,
   day,
 } from "../../components/WorkspaceUI";
@@ -45,15 +45,7 @@ function People({ role, rows, save }) {
         )}
       </Panel>
       <Panel title={role + " directory"}>
-        <label>
-          Account status
-          <select onChange={(e) => setFilter(e.target.value)}>
-            <option value="">All</option>
-            {["active", "invited", "inactive", "suspended"].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
+        <StatusFilter value={filter} change={setFilter} />
         <DataTable
           rows={rows.filter((c) => !filter || c.accountStatus === filter)}
           columns={{
@@ -74,18 +66,7 @@ function People({ role, rows, save }) {
               r.accountStatus === "invited" ? (
                 <button onClick={() => invite({ name: r.name, email: r.email })}>Replace invitation</button>
               ) : (
-                <button
-                  onClick={() => {
-                    if (ConfirmDialog("Change access for " + r.name + "?"))
-                      save(
-                        "accounts/" + r._id,
-                        { accountStatus: r.accountStatus === "active" ? "inactive" : "active" },
-                        "patch",
-                      );
-                  }}
-                >
-                  {r.accountStatus === "active" ? "Deactivate" : "Reactivate"}
-                </button>
+                <AccessButton key={r.accountStatus} person={r} save={save} />
               ),
           }}
         />
@@ -269,16 +250,7 @@ export default function Owner({ page, data: d, save, setMonth }) {
             <Field name="description" optional />
             <Field name="benefits" optional />
           </Form>
-          <DataTable
-            rows={d.plans}
-            columns={{
-              name: "name",
-              duration: "duration",
-              unit: "durationUnit",
-              price: (r) => bill(r.pricePaise),
-              description: "description",
-            }}
-          />
+          <PlanPrices plans={d.plans} bill={bill} />
         </Panel>
       );
     case "memberships":

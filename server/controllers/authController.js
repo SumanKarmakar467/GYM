@@ -303,15 +303,29 @@ export const register = async (req, res, next) => {
 
     const mobile = typeof req.body.mobile==="string"? req.body.mobile.replace(/[\s()-]/g,"").replace(/^(?:\+91)?([6-9]\d{9})$/,"+91$1"):"";
 if(!/^\+91[6-9]\d{9}$/.test(mobile))return res.status(400).json({message:"Enter a 10-digit Indian mobile number."});
-    const existingUser = await User.findOne({ email }).select("+passwordHash");
+    const existingUser = await User.findOne({ email }).select("+passwordHash +mobile");
     if (existingUser?.passwordHash) {
-      return res.status(409).json({ message: "Email is already registered." });
+      // A previous attempt may have saved the customer before SMTP failed.
+      // Reuse that record without replacing any credentials or profile fields.
+      if (existingUser.role === "customer" && active(existingUser) &&
+          !existingUser.isOnboarded && !existingUser.gymId &&
+          existingUser.mobile === mobile &&
+          await bcrypt.compare(password, existingUser.passwordHash)) {
+        return startLogin(req, res, existingUser).catch(next);
+      }
+      return res.status(409).json({ message: "Email already registered. Sign in to continue or reset your password." });
     }
 
     if (existingUser && !existingUser.passwordHash) {
       return res.status(409).json({ message: "This email is registered with Google. Use Google Sign In." });
     }
 
+    if (/@resend\.dev(?:>|$)/i.test(process.env.SMTP_FROM?.trim() || "") &&
+        email !== process.env.RESEND_TEST_RECIPIENT?.trim().toLowerCase()) {
+      return res.status(503).json({
+        message: "New registrations are temporarily unavailable. The gym must enable email verification for new members.",
+      });
+    }
     const passwordHash = await bcrypt.hash(password, 12);
     const user = await User.create({
       name,
@@ -325,6 +339,8 @@ if(!/^\+91[6-9]\d{9}$/.test(mobile))return res.status(400).json({message:"Enter 
     if (!active(user)) return res.status(403).json({ message: "Account unavailable" });
     return startLogin(req,res,user).catch(next);
   } catch (error) {
+    if (error.code === 11000 && error.keyPattern?.email)
+      return res.status(409).json({ message: "Email already registered. Sign in to continue." });
     return res.status(500).json({ message: "Registration failed." });
   }
 };
