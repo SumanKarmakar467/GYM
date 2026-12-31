@@ -15,7 +15,24 @@ import {
 } from "../../components/WorkspaceUI";
 import Reports from "./Reports";
 const status = (r) => <StatusIndicator value={r.status} />;
-function People({ role, rows, save }) {
+function People({ role, rows, save, data, mobile }) {
+  const [membership,choose]=useState("");
+  const term=id=>data.memberships.find(x=>x.customerId===id && x.status==="active")||data.memberships.filter(x=>x.customerId===id).sort((a,b)=>b.endDate.localeCompare(a.endDate))[0];
+  function details(person){
+    const id=person._id, current=term(id);
+    const assigned=data.assignments.filter(x=>x.trainerId===id);
+    const coach=data.trainers.find(t=>data.assignments.some(x=>x.customerId===id&&x.trainerId===t._id));
+    return <details><summary>View details</summary>
+      {role==="customer"?<>
+        <p>{current?current.planName+" / "+current.status+" / ends "+current.endDate:"No membership"}</p>
+        <p>Trainer: {coach?.name||"Unassigned"}</p>
+        <p>Visits: {data.attendance.filter(v=>v.customerId===id).length}</p>
+        <p>Outstanding: {money(data.invoices.filter(v=>v.customerId===id).reduce((n,v)=>n+v.outstanding,0),data.gym.currency)}</p>
+        {data.payments.filter(v=>v.customerId===id).slice(0,5).map(v=><p key={v._id}>{day(v.paidAt,data.gym.timezone)} / {money(v.amountPaise,data.gym.currency)} / {v.status}</p>)}
+        <Link to="/owner/memberships">Manage memberships</Link>
+      </>:<><p>{assigned.length} assigned members</p>{assigned.map(a=><p key={a.customerId}>{data.customers.find(c=>c._id===a.customerId)?.name}</p>)}</>}
+      <p><Link to="/owner/trainer-assignments">Manage assignments</Link></p></details>;
+  }
   const [url, setUrl] = useState(""),
     [filter, setFilter] = useState("");
   async function invite(v) {
@@ -46,12 +63,16 @@ function People({ role, rows, save }) {
       </Panel>
       <Panel title={role + " directory"}>
         <StatusFilter value={filter} change={setFilter} />
+        {mobile&&role==="customer"&&<select aria-label="Membership status" value={membership} onChange={e=>choose(e.target.value)}>
+          <option value="">All memberships</option>{["active","expired","pending","suspended","cancelled","none"].map(v=><option key={v}>{v}</option>)}
+        </select>}
         <DataTable
-          rows={rows.filter((c) => !filter || c.accountStatus === filter)}
+          rows={rows.filter(c=>(!filter||c.accountStatus===filter)&&(!mobile||!membership||(term(c._id)?.status||"none")===membership))}
           columns={{
             name: "name",
             email: "email",
             status: (r) => <StatusIndicator value={r.accountStatus} />,
+            ...(mobile?{details}:{}),
             edit: (r) => (
               <button
                 onClick={() => {
@@ -205,7 +226,7 @@ function Ledger({ data: d, save, names, bill, due }) {
     </>
   );
 }
-export default function Owner({ page, data: d, save, setMonth }) {
+export default function Owner({ page, data: d, save, setMonth, mobile }) {
   const names = Object.fromEntries([...d.customers, ...d.trainers].map((p) => [p._id, p.name]));
   const bill = (n) => money(n, d.gym.currency),
     active = (p) => p.accountStatus === "active",
@@ -221,7 +242,7 @@ export default function Owner({ page, data: d, save, setMonth }) {
   switch (page) {
     case "customers":
     case "trainers":
-      return <People role={page.slice(0, -1)} rows={d[page]} save={save} />;
+      return <People key={page} data={d} mobile={mobile} role={page.slice(0, -1)} rows={d[page]} save={save} />;
     case "trainer-assignments":
       return (
         <Panel title="Primary trainer">

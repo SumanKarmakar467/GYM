@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import SetTimer from "../components/workout/SetTimer";
 const Viewer = lazy(() => import("../components/workout/WorkoutThreeViewer"));
 import confetti from "canvas-confetti";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -542,6 +543,7 @@ const WorkoutDetailPage = () => {
               />
             </Suspense>
           )}
+          {selectedExercise && <SetTimer key={selectedKey} exercise={selectedExercise} />}
           <p>
             {plan.trainerNotes} {activeDay.warmup} {selectedExercise?.instructions} {selectedExercise?.notes}{" "}
             {selectedExercise?.weightKg != null && selectedExercise.weightKg + " kg"} {activeDay.cooldown}

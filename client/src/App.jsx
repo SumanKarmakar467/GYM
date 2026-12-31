@@ -1,6 +1,6 @@
 
 import GlobalBackground from "./components/three/GlobalBackground";
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
 import "./hooks/usePWAInstall";
@@ -26,6 +26,16 @@ const WallpaperPage = lazy(() => import("./pages/WallpaperPage"));
 const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
+function Connectivity(){
+  const [offline,set]=useState(!navigator.onLine);
+  useEffect(()=>{
+    const update=()=>set(!navigator.onLine);
+    window.addEventListener("online",update);
+    window.addEventListener("offline",update);
+    return ()=>{window.removeEventListener("online",update);window.removeEventListener("offline",update)};
+  },[]);
+  return offline?<div role="status" className="gf-offline">Offline. Reconnect before saving changes.</div>:null;
+}
 const App = () => {
   const location = useLocation();
 
@@ -33,7 +43,7 @@ const App = () => {
     <ErrorBoundary>
       <GlobalBackground />
 
-      <PWAUpdatePrompt />
+      <Connectivity/><PWAUpdatePrompt />
       <PageTransition>
         <Suspense fallback={<PageLoader />}>
           <Routes location={location}>

@@ -287,7 +287,7 @@
       mix(H, S, 0.47),
       [f ? 0.18 : 0.2, 0.32, f ? 0.107 : 0.145],
       axis,
-      cloth,
+      kind === "plank" ? red : cloth,
       9,
       16,
     );
@@ -295,7 +295,7 @@
       mix(H, S, 0.77),
       [f ? 0.235 : 0.257, 0.17, f ? 0.135 : 0.151],
       axis,
-      cloth,
+      kind === "pushup" || kind === "row" ? red : cloth,
       8,
       16,
     );
@@ -353,14 +353,14 @@
         D = shoulders[i],
         F = elbows[i],
         G = hands[i];
-      E(D, [0.083, 0.094, 0.09], sub(F, D), cloth, 7, 12);
-      L(D, F, 0.062, 0.067, skin);
+      E(D, [0.083, 0.094, 0.09], sub(F, D), kind === "press" ? red : cloth, 7, 12);
+      L(D, F, 0.062, 0.067, kind === "curl" || kind === "triceps" ? red : skin);
       E(F, [0.045, 0.052, 0.05], sub(G, F), skin2, 6, 10);
       L(F, G, 0.047, 0.049, skin);
       E(G, [0.041, 0.067, 0.035], sub(G, F), skin, 6, 10);
-      L(A, B, f ? 0.088 : 0.096, 0.092, charcoal);
+      L(A, B, f ? 0.088 : 0.096, 0.092, kind === "squat" || kind === "lunge" ? red : charcoal);
       E(B, [0.068, 0.069, 0.071], sub(C, B), charcoal, 7, 12);
-      L(B, C, 0.065, 0.069, charcoal);
+      L(B, C, 0.065, 0.069, kind === "calf" ? red : charcoal);
       const forward =
         kind === "pushup" || kind === "plank"
           ? V(0, -0.02, -0.08)
@@ -441,7 +441,8 @@
   }
   export function mountAvatar(canvas,kind,gender,initialPaused) {
     const ctx = canvas.getContext("2d");
-    let paused = initialPaused,
+    if(!ctx) throw Error('Canvas unavailable');
+    let zoom=1, visible=true, paused = initialPaused,
       yaw = kind === "pushup" || kind === "plank" ? -1.12 : -0.55,
       time = 0,
       raf = 0,
@@ -463,10 +464,12 @@
     };
     const obs = new ResizeObserver(resize);
     obs.observe(canvas);
+    const visibility=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting});
+    visibility.observe(canvas);
     resize();
     function frame(now) {
       raf = requestAnimationFrame(frame);
-      if (document.hidden || now - last < 33) return;
+      if (!visible || document.hidden || now - last < 33) return;
       let dt = Math.min(0.05, (now - last) / 1000 || 0.03);
       last = now;
       if (!paused) {
@@ -476,7 +479,12 @@
       if (!dirty) return;
       dirty = false;
       let q = (1 - Math.cos(time * 1.65)) / 2;
+      ctx.clearRect(0,0,w,h);
+      ctx.save();
+      ctx.translate(w*(1-zoom)/2,h*(1-zoom)/2);
+      ctx.scale(zoom,zoom);
       drawModel(ctx, w, h, kind, q, gender, yaw);
+      ctx.restore();
     }
     const down = (e) => {
         drag = e.clientX;
@@ -507,13 +515,15 @@
       speed(n) {
         repSpeed = n;
       },
-      reset() {
+      zoom(step){zoom=Math.max(.75,Math.min(1.75,zoom+step));dirty=true},
+      view(angle){yaw=angle;dirty=true},
+      reset() {zoom=1;
         yaw=(kind==="pushup"||kind==="plank")?-1.12:-.55;time = 0;
         dirty = true;
       },
       dispose() {
         cancelAnimationFrame(raf);
-        obs.disconnect();
+        visibility.disconnect();obs.disconnect();
         canvas.removeEventListener("pointerdown", down);
         canvas.removeEventListener("pointermove", move);
         canvas.removeEventListener("pointerup", up);

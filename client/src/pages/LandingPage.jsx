@@ -80,22 +80,23 @@ function SilkHero() {
                 <span className="mini-line"></span> ALL YOUR FITNESS. ONE PLACE.
               </div>
               <h1>
-                TRAIN
+                <span className="mobile-copy">Build Strength.<br/><em>Stay Consistent.</em></span><span className="wide-copy">TRAIN
                 <br />
                 SMARTER.
                 <br />
-                <em>RUN STRONGER.</em>
+                <em>RUN STRONGER.</em></span>
               </h1>
               <p>
-                The connected gym experience for members, trainers and owners.
+                <span className="mobile-copy">Your gym, workouts and fitness journey. All in one place.</span><span className="wide-copy">The connected gym experience for members, trainers and owners.
                 Manage your fitness journey, coach with clarity and keep your
-                gym moving.
+                gym moving.</span>
               </p>
               <div className="hero-actions">
                 <Link className="btn primary large" to="/register">
                   Start your journey
                 </Link>
-                <Link className="btn secondary large" to="/#roles">
+                <Link className="btn secondary large mobile-copy" to="/login">Log in</Link>
+                <Link className="btn secondary large wide-copy" to="/#roles">
                   Explore platform
                 </Link>
               </div>

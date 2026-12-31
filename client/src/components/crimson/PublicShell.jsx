@@ -1,4 +1,5 @@
 import DownloadAppButton from "../DownloadAppButton";
+import { House, Info, Users, ListChecks, Menu, X } from "lucide-react";
 import {
   useState,
   useLayoutEffect, useEffect,
@@ -10,6 +11,7 @@ import { Link, useLocation } from "react-router-dom";
 import { createScene } from "./scene";
 import world from "./world";
 import "./style.css";
+import "../mobile/mobile.css";
 const useBrowserLayout = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const Motion = createContext(null);
 export const useMotion = () => useContext(Motion);
@@ -60,6 +62,7 @@ function Header() {
         setOpen(false);
     };
     const escape = (event) => {
+      if (navigation.current.querySelector("dialog[open]")) return;
       if (event.key === "Escape") {
         setOpen(false);
         trigger.current.focus();
@@ -76,6 +79,7 @@ function Header() {
   }, [open]);
   const { pathname, hash } = useLocation();
   const active = pathname === "/" ? hash.slice(1) || "home" : "";
+  const signingIn = pathname === "/login";
   return (
     <header
       onClick={(e) => {
@@ -111,37 +115,43 @@ function Header() {
             data-nav="home"
             className={active === "home" ? "active" : ""}
           >
-            Home
+            <House aria-hidden="true" /> Home
           </Link>
           <Link
             to="/#about"
             data-nav="about"
             className={active === "about" ? "active" : ""}
           >
-            About
+            <Info aria-hidden="true" /> About
           </Link>
           <Link
             to="/#roles"
             data-nav="roles"
             className={active === "roles" ? "active" : ""}
           >
-            For you
+            <Users aria-hidden="true" /> For you
           </Link>
           <Link
             to="/#how"
             data-nav="how"
             className={active === "how" ? "active" : ""}
           >
-            How it works
+            <ListChecks aria-hidden="true" /> How it works
           </Link>
+          <div className="mobile-actions">
+            <DownloadAppButton />
+            <Link className="btn primary" to={signingIn ? "/login" : "/register"}>
+              {signingIn ? "Choose login role" : "Create account"}
+            </Link>
+          </div>
         </nav>
         <div className="nav-actions">
           <DownloadAppButton />
-          <Link className="nav-login" to="/login">
-            Log in
+          <Link className="nav-login" to={signingIn ? "/register" : "/login"}>
+            {signingIn ? "Sign up" : "Log in"}
           </Link>
-          <Link className="btn primary nav-join" to="/register">
-            Join now
+          <Link className="btn primary nav-join" to={signingIn ? "/login" : "/register"}>
+            {signingIn ? "Log in" : "Join now"}
           </Link>
           <button
             id="mobileMenu"
@@ -157,7 +167,7 @@ function Header() {
               setOpen(!open);
             }}
           >
-            ☰
+            {open ? <X size={21} /> : <Menu size={21} />}
           </button>
         </div>
       </div>

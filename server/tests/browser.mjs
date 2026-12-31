@@ -66,6 +66,7 @@ try {
   const url = "http://127.0.0.1:" + server.address().port;
   const page = await browser.newPage();
   const errors = [];
+  if(process.env.MOBILE_AUDIT)page.on("console",m=>{if(m.type()==="error")console.log(m.text().slice(0,280))});
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("response", (r) => {
     if (r.url().startsWith(url + "/api/") && r.status() >= 400)
@@ -77,15 +78,24 @@ try {
   page.setDefaultTimeout(10000);
   if(!process.env.ONLY_SIGNUP) for (const [role, paths] of Object.entries({
     owner:
-      "dashboard customers trainers trainer-assignments membership-plans memberships payments due-fees attendance reports settings",
+      "dashboard more customers trainers trainer-assignments membership-plans memberships payments due-fees attendance reports settings",
     trainer:
       "dashboard customers customers/" +
       users.customer.id +
       " workouts workouts/create progress schedule profile",
     customer:
-      "dashboard steps progress workouts workout-history membership trainer payments notifications goals diet todos attendance profile wallpaper",
+      "dashboard schedule steps progress workouts workout-history membership trainer payments notifications goals diet todos attendance profile wallpaper",
   })) {
+    const audit=process.env.MOBILE_AUDIT==="1";
+    const capture=name=>page.screenshot({path:"../docs/mobile/"+name+".png"});
     await page.goto(url + "/login");
+    if(audit && role==="owner"){
+      await page.setViewportSize({width:390,height:844});
+      await page.locator("[data-role=customer]").waitFor();
+      await page.waitForTimeout(450);
+      await capture("login");
+      await page.setViewportSize({width:1280,height:800});
+    }
     await page.locator(`[data-role="${role}"]`).click();
 
     await page.locator("input[type=email]").fill(users[role].email);
@@ -141,9 +151,31 @@ try {
       }
       if (path === "dashboard")
         await page.screenshot({ path: ".cache/" + role + ".png" });
-      for (const width of [390, 1366]) {
-        await page.setViewportSize({ width, height: 850 });
+      for (const [width,height] of audit ? [[320,568],[360,800],[375,812],[390,844],[414,896],[430,932],[768,1024],[1024,768],[1440,900]] : [[390,850],[1366,850]]) {
+        await page.setViewportSize({width,height});
         await page.waitForTimeout(100);
+        if(audit && width===390 && ["dashboard","customers","payments","workouts/create","progress","workouts","schedule","more"].includes(path)){
+          await page.waitForTimeout(250);
+          if(path==="dashboard"){
+            await page.locator(".m-welcome").waitFor();
+            console.log(role,await page.evaluate(async()=>{
+              const start=performance.now();
+              for(let i=0;i<30;i++)await new Promise(requestAnimationFrame);
+              return {fps:Math.round(30000/(performance.now()-start)),domMs:performance.getEntriesByType("navigation")[0].domContentLoadedEventEnd};
+            }));
+          }
+          await capture(role+"-"+path.replaceAll("/","-"));
+          if(role==="customer"&&path==="workouts"){
+            await page.locator(".exercise-name").first().evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+            await page.locator(".exercise-name").first().click();
+            await page.locator("dialog[open]").waitFor();
+            await page.waitForTimeout(400);
+            await capture("exercise");
+            await page.getByLabel("Close guide").click();
+            await page.locator("#library").scrollIntoViewIfNeeded();
+            await page.waitForTimeout(300);await capture("library");
+          }
+        }
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - innerWidth,
         );
@@ -172,21 +204,27 @@ try {
         await page.locator("[name=paymentMethod]").selectOption("cash");
         await page.getByText("Record payment", { exact: true }).click();
         await page.getByText("Print receipt").waitFor();
+        if(audit){await page.setViewportSize({width:390,height:844});await page.waitForTimeout(500);await capture("owner-payments");await page.setViewportSize({width:1440,height:900})}
       }
       if (role === "customer" && path === "payments")
         await page.getByText("partially paid", { exact: true }).waitFor();
       if (role === "trainer" && path === "workouts/create") {
+        if(audit) await page.setViewportSize({width:390,height:844});
         await page
           .locator("select[name=customerId]")
           .selectOption(users.customer.id);
         await page.locator("[name=planName]").fill("Strength");
         await page.locator("[name=goal]").fill("Strength");
-        await page.getByText("Add exercise").click();
+        const next=()=>page.getByRole("button",{name:"Continue",exact:true}).click();
+        if(audit){await next();await next();}
+        await page.getByText("Add exercise",{exact:true}).click();
         await page.getByLabel("focus", { exact: true }).fill("Lower body");
         await page.getByLabel("name", { exact: true }).fill("Squat");
+        if(audit){await next();await capture("trainer-review")}
         await page.locator("[name=activate]").check();
         await page.getByText("Save version").click();
         await page.waitForURL(url + "/trainer/workouts");
+        if(audit)await page.setViewportSize({width:1440,height:900});
       }
       if (role === "customer" && path === "workouts") {
         await page.getByRole("button", { name: "Mark complete Squat" }).click();

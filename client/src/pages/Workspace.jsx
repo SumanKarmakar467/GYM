@@ -31,6 +31,8 @@ import {
   Wallet,
   ChartColumn,
   Settings,
+  Sparkles, Ellipsis,
+  X,
   House,
   Bell,
 } from "lucide-react";
@@ -42,16 +44,18 @@ import owner from "../api/owner";
 import { label, ErrorState, SkeletonLoader } from "../components/WorkspaceUI";
 import "../styles/workspace.css";
 import "../styles/overview.css";
+import Overview, {Progress, Calendar, Settings as MobileSettings, Revenue} from "../components/mobile/Overview";
+import useMobile from "../hooks/useMobile";
 const Customer = lazy(() => import("./customer/Customer"));
 const Trainer = lazy(() => import("./trainer/Trainer"));
 const Owner = lazy(() => import("./owner/Owner"));
 const links = {
   customer:
-    "dashboard workouts steps progress goals todos diet workout-history trainer membership payments attendance notifications wallpaper profile",
+    "dashboard schedule workouts steps progress goals todos diet workout-history trainer membership payments attendance notifications wallpaper profile",
   trainer:
     "dashboard customers workouts schedule progress notifications profile",
   owner:
-    "dashboard customers trainers payments trainer-assignments membership-plans memberships due-fees attendance reports notifications profile settings",
+    "dashboard more customers trainers payments trainer-assignments membership-plans memberships due-fees attendance reports notifications profile settings",
 };
 const icons = {
   steps: Footprints,
@@ -73,18 +77,25 @@ const icons = {
   trainers: Users,
   workouts: Dumbbell,
   attendance: CalendarDays,
-  schedule: CalendarDays,
+  more: Ellipsis, schedule: CalendarDays,
   payments: Wallet,
   reports: ChartColumn,
   settings: Settings,
   notifications: Bell,
 };
+const shortcuts = {
+  customer: ["dashboard", "workouts", "schedule", "progress", "profile"],
+  trainer: ["dashboard", "customers", "schedule", "workouts", "profile"],
+  owner: ["dashboard", "customers", "trainers", "payments", "more"],
+};
+const titles = { dashboard: "Home", customers: "Members", payments:"Revenue" };
+const coachTitles = {dashboard:"Home",customers:"Clients",schedule:"Sessions",workouts:"Plans"};
 function Layout({ role, page, children, data }) {
   const { user, logout } = useAuth(),
     [open, setOpen] = useState(false),
     menu = useRef(),
     panel = useRef(),
-    { incoming } = useForge();
+    { incoming, open: openAssistant } = useForge();
   const [mobile, setMobile] = useState(
     () => matchMedia("(max-width:900px)").matches,
   );
@@ -98,8 +109,16 @@ function Layout({ role, page, children, data }) {
     return () => q.removeEventListener("change", resize);
   }, []);
   useEffect(() => {
-    if (mobile && open) panel.current.querySelector("a")?.focus();
+    if (!mobile || !open) return;
+    panel.current.querySelector("button")?.focus();
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
   }, [mobile, open]);
+  function dismiss() {
+    setOpen(false);
+    requestAnimationFrame(() => menu.current?.focus());
+  }
   useEffect(() => {
     window.scrollTo(0, 0);
     if (mobile) setOpen(false);
@@ -112,17 +131,14 @@ function Layout({ role, page, children, data }) {
       id="workspacePage"
       className={"workspace-view " + (open ? "sidebar-open" : "")}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && mobile) {
-          setOpen(false);
-          menu.current.focus();
-        }
+        if (e.key === "Escape" && mobile && open && !e.target.closest("dialog")) dismiss();
       }}
     >
       {mobile && open && (
         <button
           className="shade"
           aria-label="Dismiss navigation"
-          onClick={() => setOpen(false)}
+          onClick={dismiss}
         />
       )}
       <aside
@@ -133,6 +149,7 @@ function Layout({ role, page, children, data }) {
           if (mobile && e.target.closest("a")) setOpen(false);
         }}
       >
+        {mobile && <button type="button" className="icon-btn drawer-close" aria-label="Close navigation" onClick={dismiss}><X size={19} /></button>}
         <Logo />
         <div className="sidebar-label">
           {role === "customer" ? "MEMBER" : role.toUpperCase()} WORKSPACE
@@ -153,6 +170,8 @@ function Layout({ role, page, children, data }) {
           })}
         </nav>
         <div className="workspace-sidebar-bottom">
+          {mobile && <button className="drawer-logout" onClick={logout}><LogOut size={17} /> Sign out</button>}
+          {mobile && <MotionToggle />}
           <DownloadAppButton />
           <NavLink to="/">Public website</NavLink>
           <span className="sidebar-session">
@@ -171,24 +190,25 @@ function Layout({ role, page, children, data }) {
               aria-label="Toggle workspace menu"
               onClick={() => setOpen(!open)}
             >
-              <Menu size={16} />
+              <Menu size={20} />
             </button>
             <div>
               <div className="workspace-crumb">
-                {role.toUpperCase()} / GYMFORGE
+                {mobile&&role==="customer"?"MEMBER":role.toUpperCase()} / GYMFORGE
               </div>
-              <strong>{label(page)}</strong>
+              <strong>{mobile ? (role==="trainer"?coachTitles:titles)[page] || label(page) : label(page)}</strong>
             </div>
           </div>
           <div className="workspace-header-actions">
-            <MotionToggle />
+            {mobile && <button className="icon-btn" onClick={()=>openAssistant()} aria-label="Open GymForge assistant"><Sparkles size={18}/></button>}
+            {!mobile && <MotionToggle />}
             <NavLink
               to={"/" + role + "/notifications"}
               className="icon-btn"
               aria-label="Notifications"
             >
-              <Bell size={16} />
-              {unread || null}
+              <Bell size={19} />
+              {unread > 0 && <span className="notification-count">{unread > 99 ? "99+" : unread}</span>}
             </NavLink>
             <NavLink to={"/" + role + "/profile"} className="workspace-profile">
               <span className="profile-avatar">{user.name[0]}</span>
@@ -197,12 +217,26 @@ function Layout({ role, page, children, data }) {
                 <small>{role}</small>
               </div>
             </NavLink>
-            <button className="icon-btn" aria-label="Sign out" onClick={logout}>
+            {!mobile && <button className="icon-btn" aria-label="Sign out" onClick={logout}>
               <LogOut size={17} />
-            </button>
+            </button>}
           </div>
         </header>
         <div className="workspace-content">{children}</div>
+        {mobile && (
+          <nav className="workspace-dock" style={{"--tab":shortcuts[role].indexOf(page)}} aria-label="Quick navigation">
+            {shortcuts[role].map((key) => {
+              const Icon = icons[key];
+              return (
+                <NavLink key={key} to={"/" + role + "/" + key}>
+                  <Icon size={20} aria-hidden="true" />
+                  {(role==="trainer"?coachTitles:titles)[key] || label(key)}
+                </NavLink>
+              );
+            })}
+
+          </nav>
+        )}
       </div>
     </div>
   );
@@ -211,7 +245,8 @@ const CustomerLayout = Layout,
   TrainerLayout = Layout,
   OwnerLayout = Layout;
 export default function Workspace({ role, legacy }) {
-  const { user } = useAuth(),
+  const mobile = useMobile();
+  const { user, logout } = useAuth(),
     client = useQueryClient();
   const [, , page, record, mode] = useLocation().pathname.split("/");
   const [month, setMonth] = useState("");
@@ -246,6 +281,8 @@ export default function Workspace({ role, legacy }) {
     (page !== "dashboard" || user.isDemo) &&
     Object.hasOwn(legacy, page) &&
     legacy[page];
+  const overview = page === "dashboard" && mobile;
+  const dedicated = overview || page === "more" || (role === "customer" && page === "schedule");
   const Page = { customer: Customer, trainer: Trainer, owner: Owner }[role];
   if (!links[role].split(" ").includes(page))
     return <Navigate replace to={"/" + role + "/dashboard"} />;
@@ -255,6 +292,7 @@ export default function Workspace({ role, legacy }) {
         <Shell role={role} page={page} data={query.data}>
           <div key={[page, record, mode].join("/")}>
             {query.data && query.isError && <p role="alert">Showing saved data. <button onClick={()=>query.refetch()}>Retry</button></p>}
+            {mobile && page==="profile" && <MobileSettings role={role} logout={logout}/>}
             {page === "profile" && <PhoneSettings />}
             {page === "notifications" && <ActivityFeed />}
             {Legacy &&
@@ -272,10 +310,15 @@ export default function Workspace({ role, legacy }) {
                     <ErrorState error={query.error} retry={query.refetch} />
                   ) : query.data ? (
                     <div className="workspace-ready">
-                      {page === "dashboard" && (
+                      {mobile&&role==="customer"&&page==="progress"&&<Progress data={query.data}/>}
+                      {overview && <Overview data={query.data} user={user} setMonth={setMonth}/>}
+                      {page==="more" && <MobileSettings role={role} logout={logout}/>}
+                      {page==="schedule" && (mobile || role==="customer") && <Calendar key={query.data.today} data={query.data}/>}
+                      {mobile && role==="owner" && page==="payments" && <Revenue data={query.data} setMonth={setMonth}/>}
+                      {page === "dashboard" && !mobile && (
                         <Dashboard user={user} data={query.data} />
                       )}
-                      {!(
+                      {!dedicated && !(
                         (role !== "customer" && page === "notifications") ||
                         (role === "owner" && page === "profile")
                       ) && (
@@ -283,7 +326,7 @@ export default function Workspace({ role, legacy }) {
                           <div className="gf-content">
                             <Page
                               {...{
-                                user,
+                                mobile, user,
                                 page,
                                 record,
                                 mode,

@@ -1,3 +1,4 @@
+import SetTimer from "../src/components/workout/SetTimer";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -11,6 +12,8 @@ import "../src/components/crimson/internal.css";
 function Audit() {
   const [filter, change] = useState("");
   const [ready, setReady] = useState(false);
+  const [target, setTarget] = useState("15");
+  window.setTarget = setTarget;
   window.showData = () => setReady(true);
   window.changes = [];
   return <MemoryRouter><PublicShell>
@@ -23,6 +26,7 @@ function Audit() {
           <AccessButton person={{name:"Test", _id:"fixture", accountStatus:"active"}}
             save={(...args)=>window.changes.push(args)} />
         </div></div>
+        <SetTimer key={target} exercise={{sets:3,reps:target,rest:"1 min"}} />
       </div>}
     </div>
   </PublicShell></MemoryRouter>;

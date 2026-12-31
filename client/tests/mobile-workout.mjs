@@ -1,0 +1,41 @@
+﻿import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import {preview} from "vite";
+const server=await preview({configFile:false,preview:{port:0,host:"127.0.0.1"}});
+const url=server.resolvedUrls.local[0];
+const browser=await chromium.launch({channel:"chrome",args:["--disable-webgl"]});
+const exercise={name:"Squat",sets:3,reps:"15",rest:"60s"};
+const plan={_id:"p",effectiveFrom:"2026-12-31",weeks:[{weekNumber:1,days:Array.from({length:7},()=>({focus:"Legs",exercises:[exercise,exercise]}))}]};
+try{
+const p=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block"});
+p.setDefaultTimeout(5500);
+p.on("pageerror",console.error);
+p.on("console",m=>{if(m.type()==="error")console.error(m.text())});
+await p.route("**/*",r=>{
+const u=new URL(r.request().url());
+if(u.pathname.endsWith("/auth/me"))return r.fulfill({json:{user:{id:"test",name:"Member",role:"customer",isOnboarded:true}}});
+if(u.pathname.endsWith("/workout/me"))return r.fulfill({json:plan});
+if(u.pathname.endsWith("/todos"))return r.fulfill({json:[]});
+if(u.pathname.startsWith("/api/"))return r.fulfill({json:{notifications:[],incoming:[],logs:[],memberships:[],plans:[plan],invoices:[],payments:[],today:"2026-12-31"}});
+return u.href.startsWith(url)?r.continue():r.abort();
+});
+await p.goto(url+"customer/workouts");
+await p.locator(".exercise-name").first().click();
+await p.waitForTimeout(500);
+console.log(p.url(),await p.locator("body").innerText().then(x=>x.slice(-285)));
+await p.screenshot({path:"../.cache/viewer.png"});
+await p.locator("#exerciseAvatar").waitFor();
+await p.getByLabel("Playback speed").selectOption("0.5");
+await p.getByLabel("Zoom in").click();
+await p.getByText("Start set 1",{exact:true}).click();
+await p.getByText("Finish set",{exact:true}).click();
+await p.getByText("Skip rest",{exact:true}).click();
+await p.getByText("Start set 2",{exact:true}).waitFor();
+await p.keyboard.press("Escape");
+assert(await p.locator("dialog[open]").count());
+p.once("dialog",d=>d.accept());
+await p.getByLabel("Close guide").click();
+await p.getByLabel("Search exercises").fill("curl");
+assert.equal(await p.locator(".library .m-list button").count(),1);
+console.log("Workout controls passed");
+}finally{await browser.close();server.httpServer.close()}

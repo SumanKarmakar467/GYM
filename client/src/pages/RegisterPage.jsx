@@ -67,32 +67,32 @@ const RegisterPage = () => {
     const confirmPassword = form.confirmPassword;
 
     if (!name) {
-      toast.error("Full name is required.");
+      setFailure({ message: "Full name is required." });
       return;
     }
 
     if (!emailRegex.test(email)) {
-      toast.error("Please enter a valid email address.");
+      setFailure({ message: "Please enter a valid email address." });
       return;
     }
 
     const mobile = form.mobile.replace(/[\s()-]/g, "");
     if (!/^[6-9]\d{9}$/.test(mobile)) {
-      toast.error("Enter a 10-digit Indian mobile number.");
+      setFailure({ message: "Enter a 10-digit Indian mobile number." });
       return;
     }
     if (mobile !== form.confirmMobile.replace(/[\s()-]/g, "")) {
-      toast.error("Mobile numbers do not match.");
+      setFailure({ message: "Mobile numbers do not match." });
       return;
     }
 
     if (password.length < 8) {
-      toast.error("Password must be at least 8 characters.");
+      setFailure({ message: "Password must be at least 8 characters." });
       return;
     }
 
     if (password !== confirmPassword) {
-      toast.error("Passwords do not match.");
+      setFailure({ message: "Passwords do not match." });
       return;
     }
 
@@ -195,7 +195,7 @@ const RegisterPage = () => {
               <span className="pill">Customer only</span>
             </div>
             <p className="form-intro">
-              Tell us a little about yourself to get started.
+              We will send a verification code to your email.
             </p>
             <form onSubmit={handleSubmit} id="signupForm">
               <div className="form-grid">

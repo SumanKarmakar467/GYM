@@ -89,6 +89,50 @@ try {
   await page.mouse.up();
   assert.equal(await page.evaluate(()=>window.changes.length),1);
   console.log("Audit 6 Escape cancels an active hold");
+  const clock = page.locator(".set-clock");
+  const timer = clock.getByRole("timer");
+  const press = name => clock.getByRole("button",{name,exact:true}).click();
+  await page.evaluate(() => {
+    const start = Date.now();
+    window.offset = 0;
+    Date.now = () => start + window.offset;
+  });
+  const advance = async ms => {
+    await page.evaluate(ms => {
+      window.offset += ms;
+      document.dispatchEvent(new Event("visibilitychange"));
+    },ms);
+    await page.waitForTimeout(50);
+  };
+  assert.equal(await timer.innerText(),"00:45");
+  await press("Start set 1");
+  await advance(3000);
+  await clock.getByText("Rep 2 of 15").waitFor();
+  await press("Pause timer");
+  await advance(10000);
+  assert.equal(await timer.innerText(),"00:42");
+  await press("Resume");
+  await advance(42000);
+  await clock.getByText("Rest before set 2").waitFor();
+  assert.equal(await timer.innerText(),"01:00");
+  await advance(60000);
+  await press("Start set 2");
+  await press("Finish set");
+  await press("Skip rest");
+  await press("Start set 3");
+  await advance(45000);
+  await clock.getByText("All sets finished").waitFor();
+  await press("Start over");
+  await page.evaluate(()=>window.setTarget("10-15"));
+  await clock.getByLabel("Reps").selectOption("15");
+  await clock.getByLabel("Pace").selectOption("2");
+  assert.equal(await timer.innerText(),"00:30");
+  await press("Start set 1");
+  await press("Reset");
+  await page.evaluate(()=>window.setTarget("35s"));
+  await clock.getByText("00:35").waitFor();
+  assert(await clock.evaluate(el=>el.scrollWidth<=el.clientWidth));
+  console.log("Workout timer passed at 320px");
 } finally {
   await browser?.close();
   await vite.close();

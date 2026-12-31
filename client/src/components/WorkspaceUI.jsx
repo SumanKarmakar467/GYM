@@ -175,7 +175,7 @@ export function DataTable({ rows, columns }) {
     page = Math.max(0, Math.min(index, count - 1));
   return (
     <>
-      {rows.length > 4 && (
+      {(rows.length > 0 || search) && (
         <SearchInput
           onChange={(s) => {
             setSearch(s);
@@ -185,7 +185,7 @@ export function DataTable({ rows, columns }) {
       )}
       {filtered.length ? (
         <div className="gf-scroll">
-          <table>
+          <div className="m-sort"><select aria-label="Sort records" value={sort} onChange={e=>{setSort(e.target.value);setPage(0)}}><option value="">Sort by</option>{keys.map(k=><option key={k} value={k}>{label(k)}</option>)}</select>{sort&&<button onClick={()=>setDesc(!desc)}>{desc?"Descending":"Ascending"}</button>}</div><table>
             <thead>
               <tr>
                 {keys.map((k) => (
@@ -206,7 +206,7 @@ export function DataTable({ rows, columns }) {
               {filtered.slice(page * 12, page * 12 + 12).map((r, i) => (
                 <tr key={r._id || i}>
                   {keys.map((k) => (
-                    <td key={k}>{read(r, k) ?? "-"}</td>
+                    <td key={k} data-field={label(k)}>{read(r, k) ?? "-"}</td>
                   ))}
                 </tr>
               ))}
@@ -248,15 +248,16 @@ export function FormField({
     </label>
   );
 }
-export function Form({ children, submit, action = "Save", reset = false }) {
+export function Form({ children, submit, advance, onChange, action = "Save", reset = false }) {
   const [busy, setBusy] = useState(false);
   return (
     <form
-      className="gf-controls"
+      className="gf-controls" noValidate={!!advance} onChange={onChange}
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
         const form = e.currentTarget;
+        if(advance)return advance(form);
         const values = Object.fromEntries(new FormData(form));
         for (const el of form.elements) {
           if (el.type === "number")
@@ -273,7 +274,7 @@ export function Form({ children, submit, action = "Save", reset = false }) {
     >
       {children}
       <button className="gf-primary" aria-busy={busy} disabled={busy}>
-        {busy ? "Saving..." : action}
+        {busy ? "Saving..." : advance ? "Continue" : action}
       </button>
     </form>
   );

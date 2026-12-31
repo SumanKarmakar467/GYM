@@ -1,8 +1,9 @@
 import { SkeletonLoader } from "../WorkspaceUI";
+import SetTimer from "../workout/SetTimer";
 import useAuth from "../../hooks/useAuth";
 import { useState, useRef, useEffect, useContext } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Dumbbell } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api/api";
@@ -18,6 +19,7 @@ for (const [name, key] of Object.entries({
   pushups: "pushup",
   "push up": "pushup",
   "push ups": "pushup",
+  squat: "squat", squats: "squat",
   "bodyweight squats": "squat",
   "reverse lunges": "lunge",
   "standing calf raises": "calf",
@@ -43,7 +45,21 @@ function Muscles({ items }) {
     </div>
   );
 }
-function Detail({ x, gender, close, complete, done, busy }) {
+function Detail({ x, gender, close: dismiss, complete, done, busy, move, last }) {
+  const [weight,changeWeight]=useState("");
+  const [failed,fail]=useState(false), [running,track]=useState(false);
+  const leave=()=>!running || window.confirm("Stop the set timer and leave this exercise?");
+  const close=()=>{if(!busy && leave())dismiss()};
+  useEffect(()=>{
+    if(!running)return;
+    function warn(e){ e.preventDefault(); e.returnValue="" }
+    window.addEventListener("beforeunload",warn);
+    function back(e){
+      if(e.navigationType==="traverse"&&e.cancelable&&!window.confirm("Stop the timer and leave this exercise?"))e.preventDefault();
+    }
+    window.navigation?.addEventListener("navigate",back);
+    return ()=>{window.removeEventListener("beforeunload",warn);window.navigation?.removeEventListener("navigate",back)};
+  },[running]);
   const dialog = useRef(),
     canvas = useRef(),
     control = useRef(),
@@ -63,7 +79,7 @@ function Detail({ x, gender, close, complete, done, busy }) {
             gender,
             motion.paused,
           );
-      });
+      }).catch(()=>{if(active)fail(true)});
     return () => {
       active = false;
       control.current?.dispose();
@@ -75,7 +91,7 @@ function Detail({ x, gender, close, complete, done, busy }) {
       className="exercise-dialog"
       ref={dialog}
       aria-labelledby="exerciseTitle"
-      onCancel={close}
+      onCancel={e=>{e.preventDefault();close()}}
     >
       <div className="exercise-dialog-top">
         <div>
@@ -92,7 +108,7 @@ function Detail({ x, gender, close, complete, done, busy }) {
       </div>
       <div className="exercise-dialog-body">
         <div className="avatar-stage">
-          {g ? (
+          {g && !failed ? (
             <>
 
               <canvas
@@ -119,15 +135,24 @@ function Detail({ x, gender, close, complete, done, busy }) {
                   className="guide-btn"
                   onClick={() => control.current?.reset()}
                 >
-                  Reset
+                  Replay
                 </button>
+                <button onClick={()=>control.current?.view(0)}>Front</button>
+                <button onClick={()=>control.current?.view(-Math.PI/2)}>Side</button>
+                <button aria-label="Zoom out" onClick={()=>control.current?.zoom(-.25)}>-</button>
+                <button aria-label="Zoom in" onClick={()=>control.current?.zoom(.25)}>+</button>
+                <select aria-label="Playback speed" defaultValue="1" onChange={e=>control.current?.speed(+e.target.value)}>
+                  {[.5,.75,1,1.25,1.5].map(v=><option key={v} value={v}>{v}x</option>)}
+                </select>
               </div>
             </>
           ) : (
-            <p>3D guide unavailable for this exercise.</p>
+            g ? <img src={"/guides/"+g.kind+".webp"} alt={g.name+" demonstration"} width="260"/> : <p>3D guide unavailable for this exercise.</p>
           )}
         </div>
         <div className="exercise-detail">
+          <SetTimer exercise={x} onActive={track} />
+          {complete&&!done&&<label className="session-weight">Weight used (kg, optional)<input value={weight} onChange={e=>changeWeight(e.target.value)} type="number" inputMode="decimal" min="0" max="500" step=".1"/></label>}
           {g && (
             <>
               <h3>Muscles worked</h3>
@@ -137,9 +162,6 @@ function Detail({ x, gender, close, complete, done, busy }) {
           <div className="exercise-meta">
             {[
               g?.equipment,
-              x.sets + " sets",
-              x.reps,
-              x.rest + " rest",
               x.weightKg != null && x.weightKg + " kg",
             ]
               .filter(Boolean)
@@ -174,14 +196,26 @@ function Detail({ x, gender, close, complete, done, busy }) {
         <button className="btn secondary" onClick={close}>
           Close
         </button>
-        <button disabled={busy} className="btn primary" onClick={complete}>
-          {done ? "Undo completion" : "Mark exercise complete"}
-        </button>
+        {move && [-1,1].map(delta=>move[delta] && <button className="btn secondary" disabled={busy} key={delta} onClick={()=>leave() && move[delta]()}>{delta<0?"Previous":"Next"}</button>)}
+        {complete && <button disabled={busy || +weight<0 || +weight>500} className="btn primary" onClick={()=>complete(!done && weight!==""?{weightUsed:+weight}:{})}>
+          {done ? "Undo completion" : last ? "Finish workout" : "Mark exercise complete"}
+        </button>}
       </div>
     </dialog>
   );
 }
+function Library({gender}) {
+  const [q,search]=useState(""),[muscle,filter]=useState(""),[selected,pick]=useState(null);
+  const all=Object.values(exercises);
+  const results=all.filter(x=>(!muscle||x.muscles.includes(muscle)) && [x.name,x.equipment,...x.muscles].join(" ").toLowerCase().includes(q.trim().toLowerCase()));
+  return <section id="library" className="m-stack library"><h2>Exercise library</h2>
+    <div className="m-section"><input type="search" placeholder="Search exercises" aria-label="Search exercises" value={q} onChange={e=>search(e.target.value)}/>
+    <select aria-label="Muscle group" value={muscle} onChange={e=>filter(e.target.value)}><option value="">All muscles</option>{[...new Set(all.flatMap(x=>x.muscles))].sort().map(m=><option key={m}>{m}</option>)}</select></div>
+    <div className="m-list">{results.map(x=><button key={x.kind} onClick={()=>pick(x)}><img loading="lazy" width="68" height="68" src={"/guides/"+x.kind+".webp"} alt=""/><span>{x.name}<small>{x.equipment} / {x.muscles[0]}</small><small>{x.sets} sets / {x.reps} / {x.rest} rest</small></span></button>)}{!results.length&&<p>No exercises match your filters.</p>}</div>
+    {selected&&<Detail x={selected} gender={gender} close={()=>pick(null)}/>}</section>;
+}
 export default function Workouts({ overview }) {
+  const {search}=useLocation();
   const { user } = useAuth();
   const plan = useQuery({
     queryKey: ["current-plan", user.id],
@@ -196,24 +230,26 @@ export default function Workouts({ overview }) {
   if (plan.isPending || !overview) return <SkeletonLoader />;
   if (!plan.data?.weeks?.length)
     return (
-      <Link to="/onboarding" className="btn primary">
+      <><Link to="/onboarding" className="btn primary">
         Build your plan
-      </Link>
+      </Link><Library gender={overview.profile?.guideAvatar||"male"}/></>
     );
-  return <Schedule key={plan.data._id} plan={plan.data} data={overview} />;
+  return <Schedule params={new URLSearchParams(search)} key={plan.data._id+search} plan={plan.data} data={overview} />;
 }
-function Schedule({ plan, data }) {
+function Schedule({ plan, data, params }) {
   const { open } = useForge(),
     client = useQueryClient(),
     start = plan.effectiveFrom || plan.generatedAt.slice(0, 10),
     offset = Math.floor(
-      (Date.parse(data.today) - Date.parse(start)) / 86400000,
+      (Date.parse(params.get("date") || data.today) - Date.parse(start)) / 86400000,
     ),
     current = offset >= 0 && offset < plan.weeks.length * 7 ? offset : 0;
+  const requested=Number(params.get("move"));
+  const deepLink=params.has("move") && Number.isInteger(requested) && !!plan.weeks[Math.floor(current/7)].days[current%7].exercises[requested];
   const [w, week] = useState(Math.floor(current / 7)),
     [i, day] = useState(current % 7),
-    [j, select] = useState(0),
-    [modal, show] = useState(false),
+    [j, select] = useState(deepLink ? requested : 0),
+    [modal, show] = useState(deepLink),
     [busy, wait] = useState(false),
     [timer, time] = useState(0);
   useEffect(() => {
@@ -323,7 +359,7 @@ function Schedule({ plan, data }) {
           </h2>
           <p>
             {fmt(i, { day: "numeric", month: "long", year: "numeric" })} ·{" "}
-            {list.length} exercises ·{" "}
+            {list.length} {list.length===1?'exercise':'exercises'} ·{" "}
             {d.warmup ||
               (list.length
                 ? "Start with a comfortable warm-up"
@@ -334,6 +370,7 @@ function Schedule({ plan, data }) {
           <span>{pct}%</span>
         </div>
       </div>
+      {list.length>0&&<div className="m-section workout-start"><button className="btn primary" onClick={()=>{select(Math.max(0,list.findIndex((_,k)=>!item(k)?.completed)));show(true)}}>{n===list.length?"Review workout":n?"Continue workout":"Start workout"}</button><a href="#library">Exercise library</a></div>}
       <div className="week-bar">
         <label className="week-select">
           Training week{" "}
@@ -369,7 +406,7 @@ function Schedule({ plan, data }) {
             </small>
             <strong>{weekday(k)}</strong>
             <span>{v.focus}</span>
-            <small>{v.exercises.length} exercises</small>
+            <small>{v.exercises.length} {v.exercises.length===1?'exercise':'exercises'}</small>
           </button>
         ))}
       </div>
@@ -466,7 +503,7 @@ function Schedule({ plan, data }) {
           <div className="exercise-list-header">
             <div>
               <div className="eyebrow">WORKOUT LIST</div>
-              <h2>Complete today exercise by exercise</h2>
+              <h2>Exercises</h2>
             </div>
             <small>
               {n}/{list.length} done
@@ -519,12 +556,16 @@ function Schedule({ plan, data }) {
           <p>{d.cooldown}</p>
         </section>
       </div>
+      <Library gender={avatar}/>
       {modal && (
         <Detail
+          key={[w, i, j].join("-")}
           x={list[j]}
           gender={avatar}
           close={() => show(false)}
-          complete={() => toggle(j)}
+          move={{[-1]: j>0 && (()=>select(j-1)), 1:j+1<list.length && (()=>select(j+1))}}
+          last={n===list.length-1 && list.length>1}
+          complete={actual => toggle(j,actual)}
           busy={busy}
           done={item(j)?.completed}
         />

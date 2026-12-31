@@ -28,7 +28,9 @@ try {
     });
     await page.goto(url+"register");
     await page.waitForSelector("#root #signupForm");
-    const button=page.locator("#root .download-app").first();
+    const menu=page.locator("#root #mobileMenu");
+    if(width<=820) await menu.click();
+    const button=page.locator("#root .download-app:visible").first();
     await button.click();
     await page.waitForSelector("dialog[open]");
     await page.keyboard.press("Escape");
@@ -43,6 +45,7 @@ try {
     await button.click();
     await page.waitForSelector("dialog[open]");
     await page.keyboard.press("Escape");
+    if(width<=820) await page.keyboard.press("Escape");
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert(await page.evaluate(()=>[...document.querySelectorAll(".nav-wrap .brand,.nav-actions button,.nav-actions a,#signupForm input")].every(el=>el.getBoundingClientRect().right<=innerWidth+1)));
     if(width===390){

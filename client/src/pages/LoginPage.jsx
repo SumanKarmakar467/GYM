@@ -87,7 +87,7 @@ const LoginPage = () => {
       await login({...form,requestedRole:role});
       navigate("/verify",{replace:true,state:location.state});
     } catch (error) {
-      toast.error(getErrorMessage(error, "Invalid email or password."));
+      setBanner(getErrorMessage(error, "Invalid email or password."));
     } finally {
       setSubmitting(false);
     }
@@ -143,7 +143,7 @@ const LoginPage = () => {
             </h1>
             <p>Choose your role to access your dedicated gym workspace.</p>
           </div>
-          {banner && <p role="status">{banner}</p>}
+          {banner && !role && <p role="status">{banner}</p>}
           <div className="login-role-grid">
             <button
               className={
@@ -157,7 +157,7 @@ const LoginPage = () => {
               <div className="login-icon" data-icon="owner">
                 <Icon role="owner" />
               </div>
-              <h2>Owner</h2>
+              <h2>Gym Owner</h2>
               <p>Manage your gym, members and team.</p>
               <span className="card-action">Continue as owner </span>
             </button>
@@ -173,7 +173,7 @@ const LoginPage = () => {
               <div className="login-icon" data-icon="customer">
                 <Icon role="customer" />
               </div>
-              <h2>Customer</h2>
+              <h2>Gym Member</h2>
               <p>Access your fitness journey and training.</p>
               <span className="card-action">Continue as customer </span>
             </button>
@@ -189,7 +189,7 @@ const LoginPage = () => {
               <div className="login-icon" data-icon="trainer">
                 <Icon role="trainer" />
               </div>
-              <h2>Trainer</h2>
+              <h2>Gym Trainer</h2>
               <p>Coach your members and manage training.</p>
               <span className="card-action">Continue as trainer </span>
             </button>
@@ -215,6 +215,7 @@ const LoginPage = () => {
                 </button>
               </div>
               <form onSubmit={handleSubmit} id="loginForm">
+                {banner && <p role="alert" className="signup-error">{banner}</p>}
                 <label htmlFor="loginEmail">Email address</label>
                 <input
                   id="loginEmail"

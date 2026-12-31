@@ -9,6 +9,7 @@ import "./styles/index.css";
 import "./styles/animations.css";
 import "./styles/components.css";
 import "./styles/tokens.css";
+import "./components/mobile/mobile.css";
 
 if (import.meta.env.DEV && "serviceWorker" in navigator) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {

@@ -1,5 +1,6 @@
+import {exercises} from "../../components/crimson/catalog";
 import GoldenAthleteNetwork from "../../components/three/GoldenAthleteNetwork";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import trainer from "../../api/trainer";
@@ -65,7 +66,47 @@ function Detail({ record, save, data }) {
     </>
   );
 }
-function Builder({ data, save, previous }) {
+function Builder({ data, save, previous, mobile }) {
+  const [step,setStep]=useState(0),[error,setError]=useState(""),[summary,review]=useState({});
+  const [dirty,mark]=useState(false);
+  useEffect(()=>{
+    if(!dirty)return;
+    const warn=e=>{e.preventDefault();e.returnValue=""};
+    const confirmExit=e=>{
+      if(e.target.closest("a[href]")&&!window.confirm("Leave without saving your workout plan?")){
+        e.preventDefault();e.stopPropagation();
+      }
+    };
+    const back=e=>{
+      if(e.navigationType==="traverse"&&e.cancelable&&!window.confirm("Discard this workout plan?"))e.preventDefault();
+    };
+    window.navigation?.addEventListener("navigate",back);
+    window.addEventListener("beforeunload",warn);
+    document.addEventListener("click",confirmExit,true);
+    return ()=>{
+      window.navigation?.removeEventListener("navigate",back);
+      window.removeEventListener("beforeunload",warn);
+      document.removeEventListener("click",confirmExit,true);
+    };
+  },[dirty]);
+  const stages=["Plan details","Training dates","Build your week","Review and assign"];
+  function advance(form){
+    for(const el of form.querySelectorAll("fieldset:not([hidden]) input,fieldset:not([hidden]) select")){
+      if(!el.reportValidity())return;
+    }
+    if(step===2){
+      const bad=days.findIndex(day=>day.exercises.length && (!day.focus.trim() || day.exercises.some(x=>!x.name.trim()||!x.reps.trim()||!x.rest.trim()||!(x.sets>=1&&x.sets<=100))));
+      if(bad!==-1){select(bad);return setError("Day "+(bad+1)+" needs a focus, exercise name, sets, reps and rest.")}
+      if(!days.some(day=>day.exercises.length))return setError("Add an exercise to your week.");
+      review(Object.fromEntries(new FormData(form)));
+    }
+    setError("");setStep(step+1);window.scrollTo(0,0);
+  }
+  function reorder(i,j){
+    const moves=d.exercises.slice();
+    [moves[i],moves[j]]=[moves[j],moves[i]];
+    change({exercises:moves});
+  }
   const go = useNavigate();
   const [days, setDays] = useState(
     () =>
@@ -74,14 +115,15 @@ function Builder({ data, save, previous }) {
   );
   const [index, select] = useState(0),
     d = days[index];
-  const change = (patch) => setDays(days.map((v, i) => (i === index ? { ...v, ...patch } : v)));
+  const change = (patch) => {mark(true); setDays(days.map((v, i) => (i === index ? { ...v, ...patch } : v)))};
   function updateExercise(i, patch) {
     change({ exercises: d.exercises.map((e, j) => (i === j ? { ...e, ...patch } : e)) });
   }
   return (
-    <Panel title="Weekly template">
+    <Panel title={mobile?(step+1)+" / 4  "+stages[step]:"Weekly template"}>
       <Form
-        action="Save version"
+        action="Save version" onChange={()=>mark(true)}
+        advance={mobile && step<3 ? advance : null}
         submit={async (v) => {
           const result = await save("customers/" + v.customerId + "/workouts", {
             ...v,
@@ -92,6 +134,7 @@ function Builder({ data, save, previous }) {
           return result;
         }}
       >
+        <fieldset className="builder-fields" hidden={mobile&&step!==0}>
         <Field
           name="customerId"
           title="Customer"
@@ -100,11 +143,14 @@ function Builder({ data, save, previous }) {
         />
         <Field name="planName" value={previous?.planName} />
         <Field name="goal" title="Fitness objective" value={previous?.goal} />
+        <Field name="trainerNotes" optional value={previous?.trainerNotes} />
+        </fieldset>
+        <fieldset className="builder-fields" hidden={mobile&&step!==1}>
         <Field name="durationWeeks" type="number" min={1} max={24} value={previous?.durationWeeks || 4} />
         <Field name="effectiveFrom" type="date" min={data.today} value={data.today} />
-        <Field name="trainerNotes" optional value={previous?.trainerNotes} />
-        <div className="w-full">
-          <div className="gf-controls">
+        </fieldset>
+        <fieldset className="builder-fields w-full" hidden={mobile&&step!==2}>
+          <div className="gf-controls m-days">
             {days.map((v, i) => (
               <button
                 type="button"
@@ -124,8 +170,13 @@ function Builder({ data, save, previous }) {
               </label>
             ))}
           </div>
+          {mobile&&<label>Add from library<select value="" onChange={e=>{
+            const x=exercises[e.target.value];
+            if(x)change({exercises:[...d.exercises,{name:x.name,sets:x.sets,reps:x.reps,rest:x.rest}]});
+          }}><option value="">Select exercise</option>{Object.entries(exercises).map(([id,x])=><option key={id} value={id}>{x.name}</option>)}</select></label>}
           {d.exercises.map((ex, i) => (
             <div className="gf-controls" key={i}>
+              {mobile&&<div className="m-step"><button type="button" disabled={!i} onClick={()=>reorder(i,i-1)}>Move up</button><button type="button" disabled={i===d.exercises.length-1} onClick={()=>reorder(i,i+1)}>Move down</button></div>}
               {["name", "sets", "reps", "weightKg", "rest", "instructions", "notes"].map((k) => (
                 <label key={k}>
                   {k}
@@ -162,7 +213,10 @@ function Builder({ data, save, previous }) {
           >
             Add exercise
           </button>
-          <details>
+          </fieldset>
+          <fieldset className="builder-fields" hidden={mobile&&step!==3}>
+          {mobile&&<p>{summary.planName} / {data.customers.find(c=>c._id===summary.customerId)?.name} / {summary.durationWeeks} weeks from {summary.effectiveFrom}</p>}
+          <details open={mobile||undefined}>
             <summary>Preview repeating week</summary>
             {days.map((v, i) => (
               <p key={i}>
@@ -173,19 +227,22 @@ function Builder({ data, save, previous }) {
               </p>
             ))}
           </details>
-        </div>
         <Field
           type="checkbox"
           name="activate"
           title="Assign now and replace future coached sessions from the start date"
           optional
         />
+        </fieldset>
+        {mobile&&error&&<p role="alert">{error}</p>}
+        {mobile&&step>0&&<button type="button" onClick={()=>{setStep(step-1);setError("")}}>Back</button>}
       </Form>
     </Panel>
   );
 }
 export default function Trainer(props) {
   const { page, record, data: d, save } = props;
+  const [filter,choose]=useState("");
   const names = Object.fromEntries(d.customers.map((c) => [c._id, c.name])),
     p = d.profile || {};
   if (page === "customers" && record) return <Detail {...props} />;
@@ -252,9 +309,10 @@ export default function Trainer(props) {
         </>
       )}
       {page !== "schedule" && (
-        <Panel title="Assigned customers">
+        <Panel title={props.mobile?"My clients":"Assigned customers"}>
+          {props.mobile&&<select aria-label="Activity filter" value={filter} onChange={e=>choose(e.target.value)}><option value="">All clients</option><option value="review">Needs review</option><option value="recent">Recent activity</option><option value="private">Private</option></select>}
           <DataTable
-            rows={d.customers}
+            rows={d.customers.filter(c=>!filter || (filter==="review"?review(c):filter==="private"?!c.shareFitness:c.shareFitness&&!review(c)))}
             columns={{
               name: (c) => (
                 <Link to={"/trainer/customers/" + c._id}>
